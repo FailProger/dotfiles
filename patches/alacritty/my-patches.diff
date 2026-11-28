@@ -1,0 +1,1565 @@
+diff --git a/alacritty/res/rect.f.glsl b/alacritty/res/rect.f.glsl
+index 5436aead..fa4e7b05 100644
+--- a/alacritty/res/rect.f.glsl
++++ b/alacritty/res/rect.f.glsl
+@@ -1,6 +1,7 @@
+ #if defined(GLES2_RENDERER)
+ #define float_t mediump float
+ #define color_t mediump vec4
++#define coord_t mediump vec2
+ #define FRAG_COLOR gl_FragColor
+ 
+ varying color_t color;
+@@ -8,6 +9,7 @@ varying color_t color;
+ #else
+ #define float_t float
+ #define color_t vec4
++#define coord_t vec2
+ 
+ out vec4 FragColor;
+ #define FRAG_COLOR FragColor
+@@ -21,6 +23,9 @@ uniform float_t cellHeight;
+ uniform float_t paddingY;
+ uniform float_t paddingX;
+ 
++uniform float_t screenWidth;
++uniform float_t screenHeight;
++
+ uniform float_t underlinePosition;
+ uniform float_t underlineThickness;
+ 
+@@ -118,6 +123,40 @@ color_t draw_dashed(float_t x) {
+ }
+ #endif
+ 
++#if defined(DRAW_CURSOR_TRAIL)
++uniform color_t trailCornersX;
++uniform color_t trailCornersY;
++uniform color_t cursorEdges;
++
++color_t draw_cursor_trail() {
++  // Fragment position in normalized device coordinates.
++  coord_t p = coord_t(gl_FragCoord.x / screenWidth, gl_FragCoord.y / screenHeight) * 2.0 - 1.0;
++
++  coord_t c0 = coord_t(trailCornersX.x, trailCornersY.x);
++  coord_t c1 = coord_t(trailCornersX.y, trailCornersY.y);
++  coord_t c2 = coord_t(trailCornersX.z, trailCornersY.z);
++  coord_t c3 = coord_t(trailCornersX.w, trailCornersY.w);
++
++  // Check whether the fragment is inside the convex trail quad. The corners are ordered
++  // clockwise, so the inside is on the right side of every edge.
++  float_t s0 = (c1.x - c0.x) * (p.y - c0.y) - (c1.y - c0.y) * (p.x - c0.x);
++  float_t s1 = (c2.x - c1.x) * (p.y - c1.y) - (c2.y - c1.y) * (p.x - c1.x);
++  float_t s2 = (c3.x - c2.x) * (p.y - c2.y) - (c3.y - c2.y) * (p.x - c2.x);
++  float_t s3 = (c0.x - c3.x) * (p.y - c3.y) - (c0.y - c3.y) * (p.x - c3.x);
++
++  if (s0 > 0.0 || s1 > 0.0 || s2 > 0.0 || s3 > 0.0) {
++    return color_t(0.0);
++  }
++
++  // Mask out the cursor rectangle, so the cursor is rendered cleanly on top of the trail.
++  float_t inside_cursor =
++      step(cursorEdges.x, p.x) * step(p.x, cursorEdges.y) *
++      step(cursorEdges.z, p.y) * step(p.y, cursorEdges.w);
++
++  return color_t(color.rgb, color.a * (1.0 - inside_cursor));
++}
++#endif
++
+ void main() {
+   float_t x = floor(mod(gl_FragCoord.x - paddingX, cellWidth));
+   float_t y = floor(mod(gl_FragCoord.y - paddingY, cellHeight));
+@@ -132,6 +171,8 @@ void main() {
+   }
+ #elif defined(DRAW_DASHED)
+   FRAG_COLOR = draw_dashed(x);
++#elif defined(DRAW_CURSOR_TRAIL)
++  FRAG_COLOR = draw_cursor_trail();
+ #else
+   FRAG_COLOR = color;
+ #endif
+diff --git a/alacritty/src/config/cursor.rs b/alacritty/src/config/cursor.rs
+index 660a05ab..f47fb913 100644
+--- a/alacritty/src/config/cursor.rs
++++ b/alacritty/src/config/cursor.rs
+@@ -1,8 +1,10 @@
+ use std::cmp;
++use std::error::Error;
+ use std::time::Duration;
+ 
+-use serde::{Deserialize, Serialize};
++use serde::{Deserialize, Deserializer, Serialize};
+ 
++use alacritty_config::SerdeReplace;
+ use alacritty_config_derive::{ConfigDeserialize, SerdeReplace};
+ use alacritty_terminal::vte::ansi::{CursorShape as VteCursorShape, CursorStyle as VteCursorStyle};
+ 
+@@ -20,6 +22,16 @@ pub struct Cursor {
+     pub vi_mode_style: Option<ConfigCursorStyle>,
+     pub unfocused_hollow: bool,
+ 
++    /// Minimum time in milliseconds since the cursor was last explicitly positioned before the
++    /// cursor trail animation is shown. Set to `0` to disable the cursor trail.
++    pub trail: u64,
++
++    /// Speed at which the cursor trail collapses into the cursor.
++    pub trail_decay: TrailDecay,
++
++    /// Minimum cursor movement in cells required to start a cursor trail.
++    pub trail_start_threshold: TrailStartThreshold,
++
+     thickness: Percentage,
+     blink_interval: u64,
+     blink_timeout: u8,
+@@ -30,6 +42,9 @@ impl Default for Cursor {
+         Self {
+             thickness: Percentage::new(0.15),
+             unfocused_hollow: true,
++            trail: 0,
++            trail_decay: Default::default(),
++            trail_start_threshold: Default::default(),
+             blink_interval: 750,
+             blink_timeout: 5,
+             style: Default::default(),
+@@ -73,6 +88,82 @@ impl Cursor {
+     }
+ }
+ 
++/// Decay times for the cursor trail animation in seconds.
++#[derive(Serialize, Debug, Copy, Clone, PartialEq)]
++pub struct TrailDecay {
++    /// Fastest decay time in seconds.
++    pub minimum: f32,
++
++    /// Slowest decay time in seconds.
++    pub maximum: f32,
++}
++
++impl Default for TrailDecay {
++    fn default() -> Self {
++        Self { minimum: 0.1, maximum: 0.4 }
++    }
++}
++
++impl<'de> Deserialize<'de> for TrailDecay {
++    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
++    where
++        D: Deserializer<'de>,
++    {
++        #[derive(Deserialize)]
++        #[serde(default, deny_unknown_fields)]
++        struct Table {
++            minimum: f32,
++            maximum: f32,
++        }
++
++        impl Default for Table {
++            fn default() -> Self {
++                let decay = TrailDecay::default();
++                Self { minimum: decay.minimum, maximum: decay.maximum }
++            }
++        }
++
++        let table = Table::deserialize(deserializer)?;
++
++        if !table.minimum.is_finite()
++            || table.minimum <= 0.0
++            || !table.maximum.is_finite()
++            || table.maximum < table.minimum
++        {
++            return Err(serde::de::Error::custom(
++                "cursor trail decay times must be positive and `maximum` must not be smaller \
++                 than `minimum`",
++            ));
++        }
++
++        Ok(Self { minimum: table.minimum, maximum: table.maximum })
++    }
++}
++
++impl SerdeReplace for TrailDecay {
++    fn replace(&mut self, value: toml::Value) -> Result<(), Box<dyn Error>> {
++        *self = Self::deserialize(value)?;
++
++        Ok(())
++    }
++}
++
++/// Minimum cursor movement required to start the cursor trail animation.
++#[derive(ConfigDeserialize, Serialize, Debug, Copy, Clone, PartialEq, Eq)]
++pub struct TrailStartThreshold {
++    /// Minimum horizontal cursor movement in cells.
++    pub x: usize,
++
++    /// Minimum vertical cursor movement in cells.
++    pub y: usize,
++}
++
++impl Default for TrailStartThreshold {
++    fn default() -> Self {
++        Self { x: 2, y: 2 }
++    }
++}
++
+ #[derive(SerdeReplace, Deserialize, Serialize, Debug, Copy, Clone, PartialEq, Eq)]
+ #[serde(untagged, deny_unknown_fields)]
+ pub enum ConfigCursorStyle {
+@@ -112,6 +203,65 @@ impl From<ConfigCursorStyle> for VteCursorStyle {
+     }
+ }
+ 
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[derive(Debug, Deserialize)]
++    struct CursorConfig {
++        #[serde(default)]
++        cursor: Cursor,
++    }
++
++    fn parse(config: &str) -> Cursor {
++        toml::from_str::<CursorConfig>(config).unwrap().cursor
++    }
++
++    #[test]
++    fn cursor_trail_defaults() {
++        let cursor = parse("");
++
++        assert_eq!(cursor.trail, 0);
++        assert_eq!(cursor.trail_decay, TrailDecay { minimum: 0.1, maximum: 0.4 });
++        assert_eq!(cursor.trail_start_threshold, TrailStartThreshold { x: 2, y: 2 });
++    }
++
++    #[test]
++    fn cursor_trail_table_options() {
++        let cursor = parse(
++            r#"
++            [cursor]
++            trail = 300
++            trail_decay = { minimum = 0.2, maximum = 0.6 }
++            trail_start_threshold = { x = 1, y = 4 }
++            "#,
++        );
++
++        assert_eq!(cursor.trail, 300);
++        assert_eq!(cursor.trail_decay, TrailDecay { minimum: 0.2, maximum: 0.6 });
++        assert_eq!(cursor.trail_start_threshold, TrailStartThreshold { x: 1, y: 4 });
++    }
++
++    #[test]
++    fn cursor_trail_partial_tables() {
++        let cursor = parse("[cursor]\ntrail_decay = { minimum = 0.2 }");
++        assert_eq!(cursor.trail_decay, TrailDecay { minimum: 0.2, maximum: 0.4 });
++
++        let cursor = parse("[cursor]\ntrail_start_threshold = { x = 1 }");
++        assert_eq!(cursor.trail_start_threshold, TrailStartThreshold { x: 1, y: 2 });
++    }
++
++    #[test]
++    fn cursor_trail_invalid_decay() {
++        let value = toml::from_str::<toml::Value>("minimum = 0.6\nmaximum = 0.2").unwrap();
++        let error = TrailDecay::deserialize(value).unwrap_err().to_string();
++        assert!(error.contains("`maximum`"), "{error}");
++
++        let value = toml::from_str::<toml::Value>("minimum = 0.0\nmaximum = 0.4").unwrap();
++        assert!(TrailDecay::deserialize(value).is_err());
++    }
++}
++
+ #[derive(ConfigDeserialize, Serialize, Default, Debug, Copy, Clone, PartialEq, Eq)]
+ pub enum CursorBlinking {
+     Never,
+diff --git a/alacritty/src/display/cursor.rs b/alacritty/src/display/cursor.rs
+index 17e910c0..26e3081b 100644
+--- a/alacritty/src/display/cursor.rs
++++ b/alacritty/src/display/cursor.rs
+@@ -5,6 +5,7 @@ use alacritty_terminal::vte::ansi::CursorShape;
+ use crate::display::SizeInfo;
+ use crate::display::color::Rgb;
+ use crate::display::content::RenderableCursor;
++use crate::display::cursor_trail::CursorBounds;
+ use crate::renderer::rects::RenderRect;
+ 
+ /// Trait for conversion into the iterator.
+@@ -35,6 +36,33 @@ impl IntoRects for RenderableCursor {
+     }
+ }
+ 
++impl RenderableCursor {
++    /// Get the outer bounds of the cursor in pixels, relative to the top-left corner.
++    pub fn bounds(&self, size_info: &SizeInfo, thickness: f32) -> Option<CursorBounds> {
++        let point = self.point();
++        let x = point.column.0 as f32 * size_info.cell_width() + size_info.padding_x();
++        let y = point.line as f32 * size_info.cell_height() + size_info.padding_y();
++
++        let width = size_info.cell_width();
++        let height = size_info.cell_height();
++
++        let thickness = (thickness * width).round().max(1.);
++
++        let width = width * self.width().get() as f32;
++
++        match self.shape() {
++            CursorShape::Beam => Some(CursorBounds { x, y, width: thickness, height }),
++            CursorShape::Underline => {
++                Some(CursorBounds { x, y: y + height - thickness, width, height: thickness })
++            },
++            CursorShape::Block | CursorShape::HollowBlock => {
++                Some(CursorBounds { x, y, width, height })
++            },
++            CursorShape::Hidden => None,
++        }
++    }
++}
++
+ /// Cursor rect iterator.
+ #[derive(Default)]
+ pub struct CursorRects {
+diff --git a/alacritty/src/display/cursor_trail.rs b/alacritty/src/display/cursor_trail.rs
+new file mode 100644
+index 00000000..cf0e1e2c
+--- /dev/null
++++ b/alacritty/src/display/cursor_trail.rs
+@@ -0,0 +1,647 @@
++//! Cursor trail animation.
++//!
++//! This is a port of kitty's `cursor_trail.c`: the trail is a convex quad whose four corners
++//! exponentially catch up with the corners of the cursor, producing a stretching/shrinking
++//! "rubber band" effect when the cursor jumps around.
++
++use std::time::{Duration, Instant};
++
++use crate::config::cursor::Cursor;
++use crate::display::SizeInfo;
++use crate::display::color::Rgb;
++use crate::renderer::rects::{CursorTrailUniforms, RenderRect};
++
++/// Maximum time step used for the trail animation.
++///
++/// Alacritty does not render continuously while it is idle, so the first frame after a long pause
++/// would otherwise have a huge time step and the trail would collapse instantly.
++const MAX_FRAME_TIME: f32 = 1.0 / 30.0;
++
++/// Outer bounds of the cursor in pixels, relative to the top-left corner of the window.
++#[derive(Copy, Clone, Debug, PartialEq)]
++pub struct CursorBounds {
++    pub x: f32,
++    pub y: f32,
++    pub width: f32,
++    pub height: f32,
++}
++
++impl CursorBounds {
++    #[inline]
++    fn right(self) -> f32 {
++        self.x + self.width
++    }
++
++    #[inline]
++    fn bottom(self) -> f32 {
++        self.y + self.height
++    }
++}
++
++/// Configuration required to update the cursor trail.
++#[derive(Copy, Clone, Debug, PartialEq)]
++pub struct TrailSettings {
++    /// Time in milliseconds the cursor has to stay in place before a trail is started.
++    pub dwell_ms: u64,
++    /// Fastest decay time in seconds.
++    pub decay_fast: f32,
++    /// Slowest decay time in seconds.
++    pub decay_slow: f32,
++    /// Horizontal start threshold in cells.
++    pub threshold_x: usize,
++    /// Vertical start threshold in cells.
++    pub threshold_y: usize,
++}
++
++impl From<&Cursor> for TrailSettings {
++    fn from(cursor: &Cursor) -> Self {
++        Self {
++            dwell_ms: cursor.trail,
++            decay_fast: cursor.trail_decay.minimum,
++            decay_slow: cursor.trail_decay.maximum,
++            threshold_x: cursor.trail_start_threshold.x,
++            threshold_y: cursor.trail_start_threshold.y,
++        }
++    }
++}
++
++impl TrailSettings {
++    #[inline]
++    fn enabled(self) -> bool {
++        self.dwell_ms > 0
++    }
++}
++
++/// Cursor state required to update the trail.
++#[derive(Copy, Clone, Debug)]
++pub struct CursorState {
++    /// Bounds of the cursor, or `None` if it is currently not rendered.
++    pub bounds: Option<CursorBounds>,
++    /// Color of the cursor.
++    pub color: Rgb,
++    /// Whether the cursor is visible according to the terminal.
++    pub visible: bool,
++    /// Whether the client explicitly repositioned the cursor since the last frame.
++    pub positioned: bool,
++}
++
++/// Cursor trail render data.
++pub struct CursorTrailRenderData {
++    pub rect: RenderRect,
++    pub uniforms: CursorTrailUniforms,
++}
++
++/// Data required to render and damage the cursor trail for a single frame.
++pub struct CursorTrailFrame {
++    pub data: Option<CursorTrailRenderData>,
++    /// Damage rectangle as `[x, y, width, height]` in viewport pixels.
++    pub damage: Option<[f32; 4]>,
++}
++
++/// Cursor trail state.
++#[derive(Debug)]
++pub struct CursorTrail {
++    /// Current positions of the four corners in pixels, ordered top-right, bottom-right,
++    /// bottom-left, top-left.
++    corners: [[f32; 2]; 4],
++    /// Cursor bounds the trail is currently animating towards.
++    target: Option<CursorBounds>,
++    /// Color of the trail.
++    color: Rgb,
++    /// Time when the cursor was last explicitly positioned by the client.
++    explicit_move_at: Option<Instant>,
++    /// Time when the trail was last updated.
++    updated_at: Option<Instant>,
++    /// Current opacity of the trail.
++    opacity: f32,
++    /// Opacity the trail is fading towards.
++    opacity_target: f32,
++    /// Whether the trail still has to be rendered.
++    needs_render: bool,
++    /// Deadline after which the trail may start following the cursor.
++    wait_until: Option<Instant>,
++    /// Bounds of the trail drawn in the previous frame, used to damage the old area.
++    last_rect: Option<[f32; 4]>,
++    /// Whether the trail has been initialized with a cursor position.
++    initialized: bool,
++}
++
++impl Default for CursorTrail {
++    fn default() -> Self {
++        Self {
++            corners: Default::default(),
++            target: None,
++            color: Rgb::new(0, 0, 0),
++            explicit_move_at: None,
++            updated_at: None,
++            opacity: 0.0,
++            opacity_target: 0.0,
++            needs_render: false,
++            wait_until: None,
++            last_rect: None,
++            initialized: false,
++        }
++    }
++}
++
++// Corner order relative to the cursor edges: top-right, bottom-right, bottom-left, top-left.
++// The first index selects the horizontal edge (left/right), the second one the vertical edge
++// (top/bottom).
++const CORNER_INDEX: [[usize; 4]; 2] = [[1, 1, 0, 0], [0, 1, 1, 0]];
++
++impl CursorTrail {
++    /// Update the cursor trail state.
++    ///
++    /// The cursor bounds are `None` whenever the cursor is not rendered, for example while it is
++    /// blinking or hidden by the search/IME overlay. In that case the geometry is kept as-is and
++    /// only the opacity is updated.
++    pub fn update(
++        &mut self,
++        now: Instant,
++        settings: TrailSettings,
++        cursor: CursorState,
++        cell_width: f32,
++        cell_height: f32,
++    ) {
++        if !settings.enabled() {
++            // The trail is disabled, so it should not cost anything beyond a single reset when it
++            // was active before.
++            if self.initialized || self.needs_render || self.wait_until.is_some() {
++                *self = Self::default();
++            }
++            return;
++        }
++
++        let dt = self
++            .updated_at
++            .map_or(0.0, |updated_at| now.saturating_duration_since(updated_at).as_secs_f32());
++        let frame_dt = dt.min(MAX_FRAME_TIME);
++        self.updated_at = Some(now);
++
++        if cursor.positioned {
++            self.explicit_move_at = Some(now);
++        }
++
++        self.opacity_target = if cursor.visible { 1.0 } else { 0.0 };
++        self.wait_until = None;
++
++        let Some(bounds) = cursor.bounds else {
++            self.update_opacity(dt, settings.decay_slow);
++
++            if !cursor.visible && self.opacity <= 0.0 {
++                if let Some(target) = self.target {
++                    self.snap(target);
++                }
++            }
++
++            return;
++        };
++
++        self.color = cursor.color;
++
++        if !self.initialized {
++            self.target = Some(bounds);
++            self.snap(bounds);
++            self.opacity = self.opacity_target;
++            self.initialized = true;
++            return;
++        }
++
++        // Only start a trail if the cursor position has not been explicitly changed by the client
++        // recently. This prevents trails from appearing in applications which constantly
++        // reposition the cursor, like fullscreen TUI programs.
++        let explicit_recent = self.explicit_move_at.is_some_and(|moved_at| {
++            now.saturating_duration_since(moved_at) < Duration::from_millis(settings.dwell_ms)
++        });
++        let update_target = !explicit_recent;
++
++        // Keep track of the deadline after which the animation may start, so the display can
++        // schedule a single timer instead of rendering frames while waiting.
++        if !update_target && cursor.visible && self.target.is_some_and(|target| target != bounds) {
++            self.wait_until = self
++                .explicit_move_at
++                .map(|moved_at| moved_at + Duration::from_millis(settings.dwell_ms));
++        }
++
++        if update_target {
++            self.target = Some(bounds);
++        }
++        let target = self.target.unwrap_or(bounds);
++
++        // Skip the animation for cursor movements below the configured threshold, unless a trail
++        // is already being rendered.
++        let below_threshold = update_target
++            && !self.needs_render
++            && (settings.threshold_x > 0 || settings.threshold_y > 0)
++            && {
++                let corner = self.corners[0];
++                let dx = ((corner[0] - target.right()) / cell_width).round().abs();
++                let dy = ((corner[1] - target.y) / cell_height).round().abs();
++
++                dx <= settings.threshold_x as f32 && dy <= settings.threshold_y as f32
++            };
++
++        if below_threshold || (!cursor.visible && self.opacity <= 0.0) {
++            self.snap(target);
++        } else if frame_dt > 0.0 {
++            self.advance(frame_dt, target, settings, cell_width, cell_height);
++        } else {
++            self.update_needs_render(target, cell_width, cell_height);
++        }
++
++        self.update_opacity(dt, settings.decay_slow);
++    }
++
++    /// Reset the trail, so it does not smear across a resize or config reload.
++    pub fn reset(&mut self) {
++        *self = Self::default();
++    }
++
++    /// Whether the trail still needs to be rendered, so another frame has to be requested.
++    pub fn is_animating(&self) -> bool {
++        (self.needs_render && self.opacity > 0.0)
++            || (self.opacity - self.opacity_target).abs() > 0.001
++    }
++
++    /// Time remaining until the trail may start following the cursor.
++    ///
++    /// This is `None` when the trail is not waiting for the cursor to settle.
++    pub fn wait_remaining(&self, now: Instant) -> Option<Duration> {
++        self.wait_until.map(|deadline| deadline.saturating_duration_since(now))
++    }
++
++    /// Bounds of the trail drawn in the previous frame.
++    pub fn last_rect(&self) -> Option<[f32; 4]> {
++        self.last_rect
++    }
++
++    /// Get the render data and damage rectangle for the current frame.
++    pub fn frame(&mut self, size_info: &SizeInfo) -> CursorTrailFrame {
++        let data = self.render_data(size_info);
++        let current = data.as_ref().map(|data| rect_bounds(&data.rect));
++
++        let damage = match (self.last_rect, current) {
++            (Some(previous), Some(current)) => Some(union_bounds(previous, current)),
++            (Some(previous), None) => Some(previous),
++            (None, Some(current)) => Some(current),
++            (None, None) => None,
++        };
++
++        self.last_rect = current;
++
++        CursorTrailFrame { data, damage }
++    }
++
++    /// Get the render data for the current frame.
++    fn render_data(&self, size_info: &SizeInfo) -> Option<CursorTrailRenderData> {
++        let target = self.target?;
++
++        if !self.needs_render || self.opacity <= 0.0 {
++            return None;
++        }
++
++        let mut min_x = f32::INFINITY;
++        let mut min_y = f32::INFINITY;
++        let mut max_x = f32::NEG_INFINITY;
++        let mut max_y = f32::NEG_INFINITY;
++        for corner in &self.corners {
++            min_x = min_x.min(corner[0]);
++            min_y = min_y.min(corner[1]);
++            max_x = max_x.max(corner[0]);
++            max_y = max_y.max(corner[1]);
++        }
++
++        let rect = RenderRect::new_cursor_trail(
++            min_x,
++            min_y,
++            max_x - min_x,
++            max_y - min_y,
++            self.color,
++            self.opacity,
++        );
++
++        let half_width = size_info.width() / 2.0;
++        let half_height = size_info.height() / 2.0;
++        let to_ndc_x = |x: f32| x / half_width - 1.0;
++        let to_ndc_y = |y: f32| 1.0 - y / half_height;
++
++        let mut corners_x = [0.0; 4];
++        let mut corners_y = [0.0; 4];
++        for (i, corner) in self.corners.iter().enumerate() {
++            corners_x[i] = to_ndc_x(corner[0]);
++            corners_y[i] = to_ndc_y(corner[1]);
++        }
++
++        let uniforms = CursorTrailUniforms {
++            corners_x,
++            corners_y,
++            cursor_left: to_ndc_x(target.x),
++            cursor_right: to_ndc_x(target.right()),
++            cursor_bottom: to_ndc_y(target.bottom()),
++            cursor_top: to_ndc_y(target.y),
++        };
++
++        Some(CursorTrailRenderData { rect, uniforms })
++    }
++
++    /// Snap the trail corners to the cursor.
++    fn snap(&mut self, target: CursorBounds) {
++        let edges = [[target.x, target.right()], [target.y, target.bottom()]];
++
++        for i in 0..4 {
++            self.corners[i] = [edges[0][CORNER_INDEX[0][i]], edges[1][CORNER_INDEX[1][i]]];
++        }
++
++        self.needs_render = false;
++    }
++
++    /// Move the trail corners towards the cursor.
++    fn advance(
++        &mut self,
++        dt: f32,
++        target: CursorBounds,
++        settings: TrailSettings,
++        cell_width: f32,
++        cell_height: f32,
++    ) {
++        let edges = [[target.x, target.right()], [target.y, target.bottom()]];
++        let center_x = (target.x + target.right()) * 0.5;
++        let center_y = (target.y + target.bottom()) * 0.5;
++        let diag = (target.width * target.width + target.height * target.height).sqrt() * 0.5;
++
++        if diag <= f32::EPSILON {
++            return;
++        }
++
++        let mut dx = [0.0; 4];
++        let mut dy = [0.0; 4];
++        let mut dot = [0.0; 4];
++
++        for i in 0..4 {
++            let target_x = edges[0][CORNER_INDEX[0][i]];
++            let target_y = edges[1][CORNER_INDEX[1][i]];
++
++            dx[i] = target_x - self.corners[i][0];
++            dy[i] = target_y - self.corners[i][1];
++
++            if dx[i].abs() < 1e-6 && dy[i].abs() < 1e-6 {
++                dx[i] = 0.0;
++                dy[i] = 0.0;
++                continue;
++            }
++
++            // Dot product of the direction vector and the vector from the cursor center to the
++            // corner. It is used to dynamically adjust the decay speed of each corner: the closer
++            // a corner is to the cursor, the faster it moves.
++            dot[i] = (dx[i] * (target_x - center_x) + dy[i] * (target_y - center_y))
++                / diag
++                / (dx[i] * dx[i] + dy[i] * dy[i]).sqrt();
++        }
++
++        let mut min_dot = f32::MAX;
++        let mut max_dot = -f32::MAX;
++        for value in dot {
++            min_dot = min_dot.min(value);
++            max_dot = max_dot.max(value);
++        }
++
++        // The trail corners move towards the cursor corner at a speed proportional to their
++        // distance from the cursor corner, which is equivalent to an exponential ease out.
++        for i in 0..4 {
++            if dx[i] == 0.0 && dy[i] == 0.0 {
++                continue;
++            }
++
++            let decay = if min_dot == max_dot {
++                settings.decay_slow
++            } else {
++                settings.decay_slow
++                    + (settings.decay_fast - settings.decay_slow) * (dot[i] - min_dot)
++                        / (max_dot - min_dot)
++            };
++
++            let step = 1.0 - (-10.0 * dt / decay).exp2();
++            self.corners[i][0] += dx[i] * step;
++            self.corners[i][1] += dy[i] * step;
++        }
++
++        self.update_needs_render(target, cell_width, cell_height);
++    }
++
++    /// Check if any corner is still far enough from the cursor to be worth rendering.
++    fn update_needs_render(&mut self, target: CursorBounds, cell_width: f32, cell_height: f32) {
++        let edges = [[target.x, target.right()], [target.y, target.bottom()]];
++        let dx_threshold = cell_width * 0.5;
++        let dy_threshold = cell_height * 0.5;
++
++        self.needs_render = (0..4).any(|i| {
++            let target_x = edges[0][CORNER_INDEX[0][i]];
++            let target_y = edges[1][CORNER_INDEX[1][i]];
++
++            (target_x - self.corners[i][0]).abs() >= dx_threshold
++                || (target_y - self.corners[i][1]).abs() >= dy_threshold
++        });
++    }
++
++    /// Update the trail opacity.
++    fn update_opacity(&mut self, dt: f32, decay_slow: f32) {
++        if dt <= 0.0 {
++            return;
++        }
++
++        if self.opacity < self.opacity_target {
++            self.opacity = (self.opacity + dt / decay_slow).min(self.opacity_target);
++        } else if self.opacity > self.opacity_target {
++            self.opacity = (self.opacity - dt / decay_slow).max(self.opacity_target);
++        }
++    }
++}
++
++fn rect_bounds(rect: &RenderRect) -> [f32; 4] {
++    [rect.x, rect.y, rect.width, rect.height]
++}
++
++fn union_bounds(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
++    let x = a[0].min(b[0]);
++    let y = a[1].min(b[1]);
++    let right = (a[0] + a[2]).max(b[0] + b[2]);
++    let bottom = (a[1] + a[3]).max(b[1] + b[3]);
++
++    [x, y, right - x, bottom - y]
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const CELL_WIDTH: f32 = 10.0;
++    const CELL_HEIGHT: f32 = 20.0;
++
++    fn cursor(x: f32, y: f32) -> CursorBounds {
++        CursorBounds { x, y, width: CELL_WIDTH, height: CELL_HEIGHT }
++    }
++
++    fn settings(dwell_ms: u64) -> TrailSettings {
++        TrailSettings { dwell_ms, decay_fast: 0.1, decay_slow: 0.4, threshold_x: 2, threshold_y: 2 }
++    }
++
++    fn state(bounds: CursorBounds) -> CursorState {
++        CursorState {
++            bounds: Some(bounds),
++            color: Rgb::new(255, 255, 255),
++            visible: true,
++            positioned: false,
++        }
++    }
++
++    fn update(trail: &mut CursorTrail, now: Instant, cursor: CursorBounds) {
++        trail.update(now, settings(100), state(cursor), CELL_WIDTH, CELL_HEIGHT);
++    }
++
++    #[test]
++    fn initializes_without_trail() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        assert!(!trail.needs_render);
++        assert!(!trail.is_animating());
++        assert_eq!(trail.opacity, 1.0);
++    }
++
++    #[test]
++    fn trails_after_cursor_jump() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        update(&mut trail, now + Duration::from_millis(16), cursor(300.0, 100.0));
++
++        assert!(trail.needs_render);
++        assert!(trail.is_animating());
++        assert!(trail.corners[0][0] < 300.0 + CELL_WIDTH);
++    }
++
++    #[test]
++    fn large_time_gap_does_not_snap_trail() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        // Long idle periods must not make the first frame of the animation collapse the trail.
++        update(&mut trail, now + Duration::from_secs(60), cursor(300.0, 100.0));
++
++        assert!(trail.needs_render);
++        assert!(trail.corners[0][0] < 300.0, "trail snapped to the cursor: {:?}", trail.corners);
++    }
++
++    #[test]
++    fn skips_small_moves() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        // One cell to the right is below the two cell threshold.
++        update(&mut trail, now + Duration::from_millis(16), cursor(110.0, 100.0));
++
++        assert!(!trail.needs_render);
++    }
++
++    #[test]
++    fn honors_dwell_gate() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        // The client has just repositioned the cursor, so the trail must not follow it.
++        trail.update(
++            now + Duration::from_millis(10),
++            settings(100),
++            CursorState { positioned: true, ..state(cursor(300.0, 100.0)) },
++            CELL_WIDTH,
++            CELL_HEIGHT,
++        );
++        assert!(!trail.needs_render);
++        assert!(!trail.is_animating());
++        assert!(trail.wait_remaining(now + Duration::from_millis(10)).is_some());
++        assert_eq!(trail.target, Some(cursor(100.0, 100.0)));
++
++        // Once the cursor has been stable for long enough, the trail follows it.
++        trail.update(
++            now + Duration::from_millis(150),
++            settings(100),
++            state(cursor(300.0, 100.0)),
++            CELL_WIDTH,
++            CELL_HEIGHT,
++        );
++        assert!(trail.needs_render);
++        assert!(trail.wait_remaining(now + Duration::from_millis(150)).is_none());
++        assert_eq!(trail.target, Some(cursor(300.0, 100.0)));
++    }
++
++    #[test]
++    fn reports_damage_for_old_and_new_trail() {
++        let size = SizeInfo::new(800., 600., 10., 20., 10., 10., false);
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        // Nothing is drawn or damaged before the trail starts.
++        let frame = trail.frame(&size);
++        assert!(frame.data.is_none());
++        assert!(frame.damage.is_none());
++
++        update(&mut trail, now + Duration::from_millis(16), cursor(300.0, 100.0));
++        let first = trail.frame(&size);
++        let first_damage = first.damage.unwrap();
++        assert!(first.data.is_some());
++
++        update(&mut trail, now + Duration::from_millis(32), cursor(300.0, 100.0));
++        let second = trail.frame(&size);
++        let second_damage = second.damage.unwrap();
++
++        // Damage covers both the previous and the current trail positions.
++        assert!(second_damage[0] <= first_damage[0]);
++        assert!(second_damage[0] + second_damage[2] >= first_damage[0] + first_damage[2]);
++
++        // After the trail disappears, its previous area still has to be damaged.
++        let last = trail.last_rect().unwrap();
++        trail.needs_render = false;
++        let frame = trail.frame(&size);
++        assert!(frame.data.is_none());
++        assert_eq!(frame.damage, Some(last));
++    }
++
++    #[test]
++    fn opacity_is_stable_while_idle() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++        update(&mut trail, now + Duration::from_millis(16), cursor(100.0, 100.0));
++
++        assert_eq!(trail.opacity, 1.0);
++        assert!(!trail.is_animating());
++    }
++
++    #[test]
++    fn fades_out_when_hidden() {
++        let now = Instant::now();
++        let mut trail = CursorTrail::default();
++        update(&mut trail, now, cursor(100.0, 100.0));
++
++        trail.update(
++            now + Duration::from_millis(500),
++            settings(100),
++            CursorState {
++                bounds: None,
++                color: Rgb::new(255, 255, 255),
++                visible: false,
++                positioned: false,
++            },
++            CELL_WIDTH,
++            CELL_HEIGHT,
++        );
++
++        assert!(trail.opacity < 1.0);
++    }
++}
+diff --git a/alacritty/src/display/mod.rs b/alacritty/src/display/mod.rs
+index a651d4e0..f5efacf7 100644
+--- a/alacritty/src/display/mod.rs
++++ b/alacritty/src/display/mod.rs
+@@ -46,6 +46,7 @@ use crate::display::bell::VisualBell;
+ use crate::display::color::{List, Rgb};
+ use crate::display::content::{RenderableContent, RenderableCursor};
+ use crate::display::cursor::IntoRects;
++use crate::display::cursor_trail::{CursorState, CursorTrail, TrailSettings};
+ use crate::display::damage::{DamageTracker, damage_y_to_viewport_y};
+ use crate::display::hint::{HintMatch, HintState};
+ use crate::display::meter::Meter;
+@@ -63,6 +64,8 @@ pub mod cursor;
+ pub mod hint;
+ pub mod window;
+ 
++mod cursor_trail;
++
+ mod bell;
+ mod damage;
+ mod meter;
+@@ -359,6 +362,9 @@ pub struct Display {
+     /// UI cursor visibility for blinking.
+     pub cursor_hidden: bool,
+ 
++    /// Cursor trail animation state.
++    cursor_trail: CursorTrail,
++
+     pub visual_bell: VisualBell,
+ 
+     /// Mapped RGB values for each terminal color.
+@@ -537,6 +543,7 @@ impl Display {
+             hint_mouse_point: Default::default(),
+             pending_update: Default::default(),
+             cursor_hidden: Default::default(),
++            cursor_trail: Default::default(),
+             meter: Default::default(),
+             ime: Default::default(),
+         })
+@@ -659,6 +666,7 @@ impl Display {
+         T: EventListener,
+     {
+         let pending_update = mem::take(&mut self.pending_update);
++        let font_changed = pending_update.font().is_some();
+ 
+         let (mut cell_width, mut cell_height) =
+             (self.size_info.cell_width(), self.size_info.cell_height());
+@@ -725,7 +733,8 @@ impl Display {
+         }
+ 
+         // Check if dimensions have changed.
+-        if new_size != self.size_info {
++        let dimensions_changed = new_size != self.size_info;
++        if dimensions_changed {
+             // Queue renderer update.
+             let renderer_update = self.pending_renderer_update.get_or_insert(Default::default());
+             renderer_update.resize = true;
+@@ -734,6 +743,11 @@ impl Display {
+             search_state.clear_focused_match();
+         }
+         self.size_info = new_size;
++
++        // Reset the cursor trail, so it does not smear across size or font changes.
++        if dimensions_changed || font_changed {
++            self.cursor_trail.reset();
++        }
+     }
+ 
+     // NOTE: Renderer updates are split off, since platforms like Wayland require resize and other
+@@ -780,6 +794,11 @@ impl Display {
+         config: &UiConfig,
+         search_state: &mut SearchState,
+     ) {
++        // Check whether the client explicitly repositioned the cursor since the last frame and
++        // whether the cursor is currently visible.
++        let cursor_positioned = terminal.take_cursor_positioned();
++        let cursor_visible = terminal.mode().contains(TermMode::SHOW_CURSOR);
++
+         // Collect renderable content before the terminal is dropped.
+         let mut content = RenderableContent::new(config, self, &terminal, search_state);
+         let mut grid_cells = Vec::new();
+@@ -797,6 +816,40 @@ impl Display {
+         let metrics = self.glyph_cache.font_metrics();
+         let size_info = self.size_info;
+ 
++        // Update the cursor trail animation. When it is disabled, this is skipped entirely, so
++        // the feature has no runtime cost.
++        let cursor_trail = if config.cursor.trail > 0 {
++            let now = Instant::now();
++            let cursor_bounds = cursor.bounds(&size_info, config.cursor.thickness());
++            self.cursor_trail.update(
++                now,
++                TrailSettings::from(&config.cursor),
++                CursorState {
++                    bounds: cursor_bounds,
++                    color: cursor.color(),
++                    visible: cursor_visible,
++                    positioned: cursor_positioned,
++                },
++                size_info.cell_width(),
++                size_info.cell_height(),
++            );
++
++            // While the trail is blocked by the dwell delay, schedule a single wake-up instead of
++            // rendering frames while waiting for the deadline.
++            if let Some(remaining) = self.cursor_trail.wait_remaining(now) {
++                self.schedule_cursor_trail(scheduler, remaining);
++            }
++
++            let frame = self.cursor_trail.frame(&size_info);
++            if let Some(bounds) = frame.damage {
++                self.damage_trail(bounds);
++            }
++
++            frame.data
++        } else {
++            None
++        };
++
+         let vi_mode = terminal.mode().contains(TermMode::VI);
+         let vi_cursor_point = if vi_mode { Some(terminal.vi_mode_cursor.point) } else { None };
+ 
+@@ -879,6 +932,9 @@ impl Display {
+         }
+ 
+         let mut rects = lines.rects(&metrics, &size_info);
++        if let Some(trail) = &cursor_trail {
++            rects.push(trail.rect);
++        }
+ 
+         if let Some(vi_cursor_point) = vi_cursor_point {
+             // Indicate vi mode by showing the cursor's position in the top right corner.
+@@ -987,7 +1043,12 @@ impl Display {
+             self.damage_tracker.frame().add_viewport_rect(&size_info, x, y as i32, width, height);
+ 
+             // Draw rectangles.
+-            self.renderer.draw_rects(&size_info, &metrics, rects);
++            self.renderer.draw_rects(
++                &size_info,
++                &metrics,
++                rects,
++                cursor_trail.as_ref().map(|trail| &trail.uniforms),
++            );
+ 
+             // Relay messages to the user.
+             let glyph_cache = &mut self.glyph_cache;
+@@ -1005,7 +1066,12 @@ impl Display {
+             }
+         } else {
+             // Draw rectangles.
+-            self.renderer.draw_rects(&size_info, &metrics, rects);
++            self.renderer.draw_rects(
++                &size_info,
++                &metrics,
++                rects,
++                cursor_trail.as_ref().map(|trail| &trail.uniforms),
++            );
+         }
+ 
+         self.draw_render_timer(config);
+@@ -1024,7 +1090,7 @@ impl Display {
+             let damage = self.damage_tracker.shape_frame_damage(self.size_info.into());
+             let mut rects = Vec::with_capacity(damage.len());
+             self.highlight_damage(&mut rects);
+-            self.renderer.draw_rects(&self.size_info, &metrics, rects);
++            self.renderer.draw_rects(&self.size_info, &metrics, rects, None);
+         }
+ 
+         // Clearing debug highlights from the previous frame requires full redraw.
+@@ -1051,6 +1117,17 @@ impl Display {
+         self.damage_tracker.debug = config.debug.highlight_damage;
+         self.visual_bell.update_config(&config.bell);
+         self.colors = List::from(&config.colors);
++
++        // Damage the old trail before resetting it, so it does not linger on Wayland.
++        if let Some(bounds) = self.cursor_trail.last_rect() {
++            self.damage_trail(bounds);
++        }
++        self.cursor_trail.reset();
++    }
++
++    /// Whether the cursor trail animation still needs to be rendered.
++    pub fn cursor_trail_animating(&self) -> bool {
++        self.cursor_trail.is_animating()
+     }
+ 
+     /// Update the mouse/vi mode cursor hint highlighting.
+@@ -1456,6 +1533,33 @@ impl Display {
+ 
+         scheduler.schedule(event, swap_timeout, false, timer_id);
+     }
++
++    /// Add the cursor trail bounds to the current frame damage.
++    fn damage_trail(&mut self, [x, y, width, height]: [f32; 4]) {
++        let left = x.floor() as i32;
++        let top = y.floor() as i32;
++        let right = (x + width).ceil() as i32;
++        let bottom = (y + height).ceil() as i32;
++
++        self.damage_tracker.frame().add_viewport_rect(
++            &self.size_info,
++            left,
++            top,
++            right - left,
++            bottom - top,
++        );
++    }
++
++    /// Schedule a wake-up for the cursor trail dwell delay.
++    fn schedule_cursor_trail(&self, scheduler: &mut Scheduler, after: Duration) {
++        let window_id = self.window.id();
++        let timer_id = TimerId::new(Topic::CursorTrail, window_id);
++        let event = Event::new(EventType::CursorTrail, window_id);
++
++        // Replace any previously scheduled wake-up, since the cursor might have moved.
++        scheduler.unschedule(timer_id);
++        scheduler.schedule(event, after, false, timer_id);
++    }
+ }
+ 
+ impl Drop for Display {
+diff --git a/alacritty/src/event.rs b/alacritty/src/event.rs
+index 46ecdadd..c7596de4 100644
+--- a/alacritty/src/event.rs
++++ b/alacritty/src/event.rs
+@@ -406,7 +406,8 @@ impl ApplicationHandler<Event> for Processor {
+                     );
+                 }
+             },
+-            (EventType::Terminal(TerminalEvent::Wakeup), Some(window_id)) => {
++            (EventType::Terminal(TerminalEvent::Wakeup), Some(window_id))
++            | (EventType::CursorTrail, Some(window_id)) => {
+                 if let Some(window_context) = self.windows.get_mut(window_id) {
+                     window_context.dirty = true;
+                     if window_context.display.window.has_frame {
+@@ -552,6 +553,7 @@ pub enum EventType {
+     IpcGetConfig(Arc<UnixStream>),
+     BlinkCursor,
+     BlinkCursorTimeout,
++    CursorTrail,
+     SearchNext,
+     #[cfg(unix)]
+     Shutdown,
+@@ -1933,6 +1935,7 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
+                 EventType::Message(_)
+                 | EventType::ConfigReload(_)
+                 | EventType::CreateWindow(_)
++                | EventType::CursorTrail
+                 | EventType::Frame => (),
+             },
+             WinitEvent::WindowEvent { event, .. } => {
+diff --git a/alacritty/src/renderer/mod.rs b/alacritty/src/renderer/mod.rs
+index 162de9c7..45be085a 100644
+--- a/alacritty/src/renderer/mod.rs
++++ b/alacritty/src/renderer/mod.rs
+@@ -20,7 +20,7 @@ use crate::display::SizeInfo;
+ use crate::display::color::Rgb;
+ use crate::display::content::RenderableCell;
+ use crate::gl;
+-use crate::renderer::rects::{RectRenderer, RenderRect};
++use crate::renderer::rects::{CursorTrailUniforms, RectRenderer, RenderRect};
+ use crate::renderer::shader::ShaderError;
+ 
+ pub mod platform;
+@@ -240,7 +240,13 @@ impl Renderer {
+     }
+ 
+     /// Draw all rectangles simultaneously to prevent excessive program swaps.
+-    pub fn draw_rects(&mut self, size_info: &SizeInfo, metrics: &Metrics, rects: Vec<RenderRect>) {
++    pub fn draw_rects(
++        &mut self,
++        size_info: &SizeInfo,
++        metrics: &Metrics,
++        rects: Vec<RenderRect>,
++        trail: Option<&CursorTrailUniforms>,
++    ) {
+         if rects.is_empty() {
+             return;
+         }
+@@ -252,7 +258,7 @@ impl Renderer {
+             gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::SRC_ALPHA, gl::ONE);
+         }
+ 
+-        self.rect_renderer.draw(size_info, metrics, rects);
++        self.rect_renderer.draw(size_info, metrics, rects, trail);
+ 
+         // Activate regular state again.
+         unsafe {
+diff --git a/alacritty/src/renderer/rects.rs b/alacritty/src/renderer/rects.rs
+index af07ac9c..d8ca8805 100644
+--- a/alacritty/src/renderer/rects.rs
++++ b/alacritty/src/renderer/rects.rs
+@@ -31,6 +31,30 @@ impl RenderRect {
+     pub fn new(x: f32, y: f32, width: f32, height: f32, color: Rgb, alpha: f32) -> Self {
+         RenderRect { kind: RectKind::Normal, x, y, width, height, color, alpha }
+     }
++
++    pub fn new_cursor_trail(
++        x: f32,
++        y: f32,
++        width: f32,
++        height: f32,
++        color: Rgb,
++        alpha: f32,
++    ) -> Self {
++        RenderRect { kind: RectKind::CursorTrail, x, y, width, height, color, alpha }
++    }
++}
++
++/// Geometry of the cursor trail quad in normalized device coordinates.
++#[derive(Copy, Clone, Debug)]
++pub struct CursorTrailUniforms {
++    /// Horizontal coordinates of the four trail corners.
++    pub corners_x: [f32; 4],
++    /// Vertical coordinates of the four trail corners.
++    pub corners_y: [f32; 4],
++    pub cursor_left: f32,
++    pub cursor_right: f32,
++    pub cursor_bottom: f32,
++    pub cursor_top: f32,
+ }
+ 
+ #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+@@ -48,7 +72,8 @@ pub enum RectKind {
+     Undercurl = 1,
+     DottedUnderline = 2,
+     DashedUnderline = 3,
+-    NumKinds = 4,
++    CursorTrail = 4,
++    NumKinds = 5,
+ }
+ 
+ impl RenderLine {
+@@ -250,8 +275,8 @@ pub struct RectRenderer {
+     vao: GLuint,
+     vbo: GLuint,
+ 
+-    programs: [RectShaderProgram; 4],
+-    vertices: [Vec<Vertex>; 4],
++    programs: [RectShaderProgram; RectKind::NumKinds as usize],
++    vertices: [Vec<Vertex>; RectKind::NumKinds as usize],
+ }
+ 
+ impl RectRenderer {
+@@ -272,6 +297,7 @@ impl RectRenderer {
+             },
+         };
+         let dashed_program = RectShaderProgram::new(shader_version, RectKind::DashedUnderline)?;
++        let trail_program = RectShaderProgram::new(shader_version, RectKind::CursorTrail)?;
+ 
+         unsafe {
+             // Allocate buffers.
+@@ -313,11 +339,18 @@ impl RectRenderer {
+             gl::BindBuffer(gl::ARRAY_BUFFER, 0);
+         }
+ 
+-        let programs = [rect_program, undercurl_program, dotted_program, dashed_program];
++        let programs =
++            [rect_program, undercurl_program, dotted_program, dashed_program, trail_program];
+         Ok(Self { vao, vbo, programs, vertices: Default::default() })
+     }
+ 
+-    pub fn draw(&mut self, size_info: &SizeInfo, metrics: &Metrics, rects: Vec<RenderRect>) {
++    pub fn draw(
++        &mut self,
++        size_info: &SizeInfo,
++        metrics: &Metrics,
++        rects: Vec<RenderRect>,
++        trail: Option<&CursorTrailUniforms>,
++    ) {
+         unsafe {
+             // Bind VAO to enable vertex attribute slots.
+             gl::BindVertexArray(self.vao);
+@@ -348,6 +381,12 @@ impl RectRenderer {
+                 gl::UseProgram(program.id());
+                 program.update_uniforms(size_info, metrics);
+ 
++                if rect_kind == RectKind::CursorTrail as u8 {
++                    if let Some(trail) = trail {
++                        program.update_cursor_trail(trail);
++                    }
++                }
++
+                 // Upload accumulated undercurl vertices.
+                 gl::BufferData(
+                     gl::ARRAY_BUFFER,
+@@ -432,6 +471,21 @@ pub struct RectShaderProgram {
+ 
+     /// Undercurl position.
+     u_undercurl_position: Option<GLint>,
++
++    /// Window width in pixels.
++    u_screen_width: Option<GLint>,
++
++    /// Window height in pixels.
++    u_screen_height: Option<GLint>,
++
++    /// Horizontal coordinates of the cursor trail corners.
++    u_trail_corners_x: Option<GLint>,
++
++    /// Vertical coordinates of the cursor trail corners.
++    u_trail_corners_y: Option<GLint>,
++
++    /// Cursor edges used to mask the trail.
++    u_cursor_edges: Option<GLint>,
+ }
+ 
+ impl RectShaderProgram {
+@@ -441,6 +495,7 @@ impl RectShaderProgram {
+             RectKind::Undercurl => Some("#define DRAW_UNDERCURL\n"),
+             RectKind::DottedUnderline => Some("#define DRAW_DOTTED\n"),
+             RectKind::DashedUnderline => Some("#define DRAW_DASHED\n"),
++            RectKind::CursorTrail => Some("#define DRAW_CURSOR_TRAIL\n"),
+             _ => None,
+         };
+         let program = ShaderProgram::new(shader_version, header, RECT_SHADER_V, RECT_SHADER_F)?;
+@@ -453,6 +508,11 @@ impl RectShaderProgram {
+             u_underline_position: program.get_uniform_location(c"underlinePosition").ok(),
+             u_underline_thickness: program.get_uniform_location(c"underlineThickness").ok(),
+             u_undercurl_position: program.get_uniform_location(c"undercurlPosition").ok(),
++            u_screen_width: program.get_uniform_location(c"screenWidth").ok(),
++            u_screen_height: program.get_uniform_location(c"screenHeight").ok(),
++            u_trail_corners_x: program.get_uniform_location(c"trailCornersX").ok(),
++            u_trail_corners_y: program.get_uniform_location(c"trailCornersY").ok(),
++            u_cursor_edges: program.get_uniform_location(c"cursorEdges").ok(),
+             program,
+         })
+     }
+@@ -491,6 +551,44 @@ impl RectShaderProgram {
+             if let Some(u_undercurl_position) = self.u_undercurl_position {
+                 gl::Uniform1f(u_undercurl_position, position);
+             }
++            if let Some(u_screen_width) = self.u_screen_width {
++                gl::Uniform1f(u_screen_width, size_info.width());
++            }
++            if let Some(u_screen_height) = self.u_screen_height {
++                gl::Uniform1f(u_screen_height, size_info.height());
++            }
++        }
++    }
++
++    pub fn update_cursor_trail(&self, trail: &CursorTrailUniforms) {
++        unsafe {
++            if let Some(u_trail_corners_x) = self.u_trail_corners_x {
++                gl::Uniform4f(
++                    u_trail_corners_x,
++                    trail.corners_x[0],
++                    trail.corners_x[1],
++                    trail.corners_x[2],
++                    trail.corners_x[3],
++                );
++            }
++            if let Some(u_trail_corners_y) = self.u_trail_corners_y {
++                gl::Uniform4f(
++                    u_trail_corners_y,
++                    trail.corners_y[0],
++                    trail.corners_y[1],
++                    trail.corners_y[2],
++                    trail.corners_y[3],
++                );
++            }
++            if let Some(u_cursor_edges) = self.u_cursor_edges {
++                gl::Uniform4f(
++                    u_cursor_edges,
++                    trail.cursor_left,
++                    trail.cursor_right,
++                    trail.cursor_bottom,
++                    trail.cursor_top,
++                );
++            }
+         }
+     }
+ }
+diff --git a/alacritty/src/scheduler.rs b/alacritty/src/scheduler.rs
+index aebed5e9..5837195e 100644
+--- a/alacritty/src/scheduler.rs
++++ b/alacritty/src/scheduler.rs
+@@ -28,6 +28,7 @@ pub enum Topic {
+     DelayedSearch,
+     BlinkCursor,
+     BlinkTimeout,
++    CursorTrail,
+     Frame,
+ }
+ 
+diff --git a/alacritty/src/window_context.rs b/alacritty/src/window_context.rs
+index 9de66791..9f4a1262 100644
+--- a/alacritty/src/window_context.rs
++++ b/alacritty/src/window_context.rs
+@@ -395,6 +395,17 @@ impl WindowContext {
+             &self.config,
+             &mut self.search_state,
+         );
++
++        // Request an immediate re-draw while the cursor trail animation is running.
++        if self.display.cursor_trail_animating() {
++            // We can get an OS redraw which bypasses alacritty's frame throttling, thus
++            // marking the window as dirty when we don't have frame yet.
++            if self.display.window.has_frame {
++                self.display.window.request_redraw();
++            } else {
++                self.dirty = true;
++            }
++        }
+     }
+ 
+     /// Process events for this terminal window.
+diff --git a/alacritty_terminal/src/term/mod.rs b/alacritty_terminal/src/term/mod.rs
+index 8eb67975..1e845511 100644
+--- a/alacritty_terminal/src/term/mod.rs
++++ b/alacritty_terminal/src/term/mod.rs
+@@ -325,6 +325,9 @@ pub struct Term<T> {
+     /// Information about damaged cells.
+     damage: TermDamageState,
+ 
++    /// Whether the cursor was explicitly positioned by the client since the last frame.
++    cursor_positioned: bool,
++
+     /// Config directly for the terminal.
+     config: Config,
+ }
+@@ -430,6 +433,7 @@ impl<T> Term<T> {
+             config,
+             grid,
+             tabs,
++            cursor_positioned: false,
+             inactive_keyboard_mode_stack: Default::default(),
+             keyboard_mode_stack: Default::default(),
+             active_charset: Default::default(),
+@@ -490,6 +494,15 @@ impl<T> Term<T> {
+         self.damage.reset(self.columns());
+     }
+ 
++    /// Take whether the cursor was explicitly positioned by the client since the last call.
++    ///
++    /// This is used to debounce the cursor trail animation for applications which constantly
++    /// reposition the cursor, like fullscreen TUI programs.
++    #[inline]
++    pub fn take_cursor_positioned(&mut self) -> bool {
++        mem::take(&mut self.cursor_positioned)
++    }
++
+     #[inline]
+     fn mark_fully_damaged(&mut self) {
+         self.damage.full = true;
+@@ -1158,6 +1171,7 @@ impl<T: EventListener> Handler for Term<T> {
+         let col = Column(col);
+ 
+         trace!("Going to: line={line}, col={col}");
++        self.cursor_positioned = true;
+         let (y_offset, max_y) = if self.mode.contains(TermMode::ORIGIN) {
+             (self.scroll_region.start, self.scroll_region.end - 1)
+         } else {
+diff --git a/extra/man/alacritty.5.scd b/extra/man/alacritty.5.scd
+index 06b43d08..4f159937 100644
+--- a/extra/man/alacritty.5.scd
++++ b/extra/man/alacritty.5.scd
+@@ -599,6 +599,36 @@ This section documents the *[cursor]* table of the configuration file.
+ 
+ 	Default: _0.15_
+ 
++*trail* = _<integer>_
++
++	Set this to a value larger than zero to enable the cursor trail animation.
++	The value is the time in milliseconds the cursor has to stay in the same
++	place after it was explicitly repositioned by the application before the
++	trail animation is started. This prevents trails from appearing for
++	cursors that are rapidly repositioned during UI updates in complex
++	applications.
++
++	Setting this to _0_ disables the cursor trail.
++
++	Default: _0_
++
++*trail_decay* = { minimum = _<float>_, maximum = _<float>_ }
++
++	Decay times for the cursor trail animation in seconds. _minimum_ is the
++	fastest decay time and _maximum_ is the slowest decay time. Both values
++	must be positive and _maximum_ must be greater than or equal to _minimum_.
++	Smaller values make the trail disappear faster.
++
++	Default: { minimum = _0.1_, maximum = _0.4_ }
++
++*trail_start_threshold* = { x = _<integer>_, y = _<integer>_ }
++
++	Minimum cursor movement in cells required to start the cursor trail. When
++	the cursor movement is below the threshold on both axes, no trail is
++	shown.
++
++	Default: { x = _2_, y = _2_ }
++
+ # TERMINAL
+ 
+ This section documents the *[terminal]* table of the configuration file.

@@ -1,31 +1,40 @@
 [general]
 import = [ "~/.config/alacritty/theme.toml" ]
-live_config_reload = true
+live_config_reload = false
 
 [window]
 title = "Terminal"
+dynamic_title = true
+padding = { x = 24, y = 12 }
+dynamic_padding = false
 opacity = 0.95
+
+[scrolling]
+history = 2500
 
 [font]
 normal.family = "Hack Nerd Font"
-size = 9.0
 normal.style = "Regular"
 bold.style = "Bold"
 italic.style = "Italic"
 bold_italic.style = "Bold Italic"
+size = 9.0
 
 [selection]
 save_to_clipboard = true
 
 [cursor]
-style.shape = "Beam"
-vi_mode_style.shape = "Block"
+style = { shape = "Beam", blinking = "Off" }
+vi_mode_style = { shape = "Block", blinking = "Off" }
+unfocused_hollow = true
+trail = 1
+trail_decay = { minimum = 0.05, maximum = 0.2 }
 
 [keyboard]
 bindings = [
-  { key = "V", mods = "Control", action = "ToggleViMode" },
-  { key = "H", mods = "Alt", chars = "\u001B[D" },
-  { key = "J", mods = "Alt", chars = "\u001B[B" },
-  { key = "K", mods = "Alt", chars = "\u001B[A" },
-  { key = "L", mods = "Alt", chars = "\u001B[C" },
+    { key = "V", mods = "Control", action = "ToggleViMode" },
+    { key = "H", mods = "Alt", mode = "~Vi", chars = "\u001B[D" },
+    { key = "J", mods = "Alt", mode = "~Vi", chars = "\u001B[B" },
+    { key = "K", mods = "Alt", mode = "~Vi", chars = "\u001B[A" },
+    { key = "L", mods = "Alt", mode = "~Vi", chars = "\u001B[C" },
 ]
