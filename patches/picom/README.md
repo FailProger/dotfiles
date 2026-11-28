@@ -3,9 +3,9 @@ picom installation
 
 ## Warning
 
-It is not official repo. It is my configuration base on `picom` form - `pijulius/picom`.
+It is not official repo. It is my configuration base on `picom` fork - `pijulius/picom`.
 
-For more about this `picom` fork see author: `https://github.com/pijulius/picom`. For origin `picom` see master repo `https://github.com/yshui/picom`.
+For more about this fork see author: `https://github.com/pijulius/picom`. For origin `picom` see master repo `https://github.com/yshui/picom`.
 
 ## How install
 
@@ -18,29 +18,28 @@ For more about this `picom` fork see author: `https://github.com/pijulius/picom`
 
 ### Step by step
 
-Clone with repo:
 ```
+# Clone with repo
 git clone --depth 1 'https://github.com/FailProger/dotfiles'
 cd dotfiles/patches/picom
-```
 
-Clone `pijulius/picom` from `next` branch (*default*) and patch:
-```
+# Clone pijulius/picom from branch "next" (default)
 git clone --depth 1 'https://github.com/pijulius/picom'
 cd picom
+
+# Patch
 patch -p1 < ../my-pacthes.diff
 cp ../animation_presets.conf data/animation_presets.conf
-```
 
-Setup project and build `animgen` with `meson`:
-```
+# Setup project
 meson setup --buildtype=release build
+# Build animgen
 meson compile -C build animgen
-./build/tools/animgen data/animation_presets.conf > src/transition/generated/script_templates.c
-```
 
-Build and install with `ninja`:
-```
+# Generate new templates
+./build/tools/animgen data/animation_presets.conf > src/transition/generated/script_templates.c
+
+# Build and install
 ninja -C build
 sudo ninja -C build install
 ```

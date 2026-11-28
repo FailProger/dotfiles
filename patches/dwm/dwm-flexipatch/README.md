@@ -17,33 +17,29 @@ For more about `dwm-flexipatch` see author: `https://github.com/bakkeby/dwm-flex
 
 ### Step by step
 
-Clone with repo:
 ```
+# Clone this repo
 git clone --depth 1 'https://github.com/FailProger/dotfiles'
 cd dotfiles/patches/dwm/dwm-flexipatch
-```
 
-Clone `dwm-flexipatch` and patch:
-```
+# Clone dwm-flexipatch
 git clone --depth 1 'https://github.com/bakkeby/dwm-flexipatch'
 cd dwm-flexipatch
+
+# Patch
 patch -p1 < ../my-patches.diff
 cp patches.def.h patches.h
 patch -p1 < ../patches.h.diff
 cp ../config-laptop.h config.h
 cd ..
-```
 
-Finalize dwm before make:
-```
+# Finalize dwm-flexipatch
 git clone --depth 1 'https://github.com/bakkeby/flexipatch-finalizer'
 cd flexipatch-finalizer
 ./flexipatch-finalizer -d ../dwm-flexipatch -o ../fin --run
 cd ..
-```
 
-Make:
-```
+# Make
 cd fin
 make
 sudo make install

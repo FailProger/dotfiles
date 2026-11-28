@@ -31,30 +31,32 @@ alacritty__get_runtime_dependencies() {
 }
 
 alacritty__install() {
+  local repo=${ALACRITTY_REPO:-'https://github.com/alacritty/alacritty'}
+  local branch=${ALACRITTY_BRANCH:-}
+
+  if [[ -z "$branch" ]]; then
+    branch="$(lib__git_get_latest_release_tag "$repo")"
+  fi
+
+  local alacritty_dir="$PATCHES_DIR/alacritty"
   local workdir
   workdir="$(lib__tmpdir)"
 
-  (
-    cd "$workdir"
+  cd "$workdir"
 
-    git clone --depth 1 'https://github.com/alacritty/alacritty'
-    cd alacritty
+  git clone --depth 1 -b "$branch" "$repo" alacritty
+  cd alacritty
 
-    export PATH="$HOME/.cargo/bin:$PATH"
+  source "$HOME/.cargo/env"
 
-    if ! command -v cargo > /dev/null 2>&1; then
-      curl --proto '=https' --tlsv1.2 -sSf 'https://sh.rustup.rs' | sh -s -- -y
-    fi
+  rustup override set stable
+  rustup update stable
 
-    source "$HOME/.cargo/env"
+  patch -p1 < "$alacritty_dir/my-patches.diff"
 
-    rustup override set stable
-    rustup update stable
+  cargo build --release
 
-    cargo build --release
-  )
-
-  lib__install_binary "$tmp_dir/alacritty/target/release/alacritty" 'alacritty'
+  lib__install_binary target/release/alacritty alacritty
 }
 
 alacritty__configure() {
