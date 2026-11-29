@@ -26,19 +26,25 @@ zen_browser__install() {
 }
 
 zen_browser__configure() {
-  local config_dir="$CONFIG_DIR/zen/Profiles"
-  local profiles_dir="$HOME/.config/zen/Profiles"
+  local zen_dir="$HOME/.config/zen"
 
-  if [[ -d "$profiles_dir" ]]; then
-    mv "$profiles_dir" "${profiles_dir}.bak"
+  if [[ -d "$zen_dir/Profiles" ]]; then
+    mv "$zen_dir/Profiles" "$zen_dir/Profiles.bak"
   fi
 
-  mkdir -p "$profiles_dir"
+  mkdir -p "$zen_dir"
 
-  local profile
-  for profile in $(find "$config_dir" -name '*.tar.xz' -exec realpath -- {} +); do
-    tar -xJvf "$profile" -C "$profiles_dir"
-  done
+  local workdir
+  workdir="$(lib__tmpdir)"
+
+  (
+    cd "$workdir"
+
+    lib__wget_download "https://github.com/FailProger/dotfiles/releases/latest/download/zen-profiles.tar.xz"
+    tar -xJvf 'zen-profiles.tar.xz' -C "$zen_dir"
+
+    rm -f 'zen-profiles.tar.xz'
+  )
 
   lib__as_root chmod 755 /opt/zen/zen
   lib__as_root ln -sf /opt/zen/zen /usr/local/bin/zen
@@ -88,5 +94,5 @@ zen_browser__remove() {
 
 zen_browser__deconfigure() {
   lib__as_root rm -f /usr/local/bin/zen /usr/local/share/applications/zen.desktop
-  rm -f "$HOME/.local/share/applications/zen-scalpel.desktop"
+  rm -rf "$HOME/.local/share/applications/zen-scalpel.desktop" "$HOME/.config/zen"
 }
