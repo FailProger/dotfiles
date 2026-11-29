@@ -11,6 +11,8 @@ cli_utils__install() {
     wget
     curl
     openssh-client
+    openssl
+    ca-certificates
     zip
     unzip
     7zip
