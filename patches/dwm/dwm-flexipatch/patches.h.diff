@@ -11,16 +11,28 @@
  
  /* Originally the dwmblocks + statuscmd patch used a user defined signal (SIGUSR1)
   * for communicating with dwmblocks to indicate update signal and what button was
-@@ -65,7 +65,7 @@
+@@ -65,17 +65,17 @@
   * taps into the many layout options that flextile-deluxe offers to produce a window
   * title section in the bar that is representative of what is shown on screen.
   */
 -#define BAR_FLEXWINTITLE_PATCH 0
 +#define BAR_FLEXWINTITLE_PATCH 1
  
+ /* Default floating scheme work only at TTB layout, because other do not have master
+  * and stack mode. This patch mark all floating windows as floating scheme with any layout.
+  */
+-#define BAR_FIX_FLEXWINTITLE_FLOATING_SCHEME_PATCH 0
++#define BAR_FIX_FLEXWINTITLE_FLOATING_SCHEME_PATCH 1
+ 
+ /* Default in TTB layout floating windows have specific title width, but it do not work
+  * in other layouts. This patch add uniform title width for floating windows for any layout.
+  */
+-#define BAR_FLEXWINTITLE_UNIFORM_FLOATING_TITLE_WIDTH_PATCH 0
++#define BAR_FLEXWINTITLE_UNIFORM_FLOATING_TITLE_WIDTH_PATCH 1
+ 
  /* Adds buttons to the bar that can be used to launch applications.
   * https://dwm.suckless.org/patches/launcher/
-@@ -85,7 +85,7 @@
+@@ -95,7 +95,7 @@
  #define BAR_LTSYMBOL_PATCH 1
  
  /* Adds a colour schme for the layout symbol */
@@ -29,7 +41,7 @@
  
  /* Adds powerline arrows for the status.
   * This uses statuscolors logic for choosing colors for the powerline. As these markers
-@@ -159,7 +159,7 @@
+@@ -169,7 +169,7 @@
   * This patch is incompatible with the extrabar patch.
   * https://dwm.suckless.org/patches/status2d/
   */
@@ -38,7 +50,7 @@
  
  /* Supplementary patch should you want to disable alpha for the status2d section */
  #define BAR_STATUS2D_NO_ALPHA_PATCH 0
-@@ -175,13 +175,13 @@
+@@ -185,13 +185,13 @@
  /* The systray patch adds systray for the status bar.
   * https://dwm.suckless.org/patches/systray/
   */
@@ -54,7 +66,7 @@
  
  /* Show tag symbols + class of master window in the bar.
   * https://dwm.suckless.org/patches/taglabels/
-@@ -191,7 +191,7 @@
+@@ -201,7 +201,7 @@
  /* This patch underlines the selected tag, or optionally all tags.
   * https://dwm.suckless.org/patches/underlinetags/
   */
@@ -63,7 +75,7 @@
  
  /* This patch adds the window icon next to the window title in the bar.
   *
-@@ -209,7 +209,7 @@
+@@ -219,7 +219,7 @@
   * https://github.com/AdamYuan/dwm-winicon
   * https://dwm.suckless.org/patches/winicon
   */
@@ -72,7 +84,7 @@
  
  /* Addon for the winicon patch - do not display window title if icon exists */
  #define BAR_WINICON_NOTITLE_PATCH 0
-@@ -263,7 +263,7 @@
+@@ -273,7 +273,7 @@
   * when including this patch.
   * https://dwm.suckless.org/patches/alpha/
   */
@@ -81,7 +93,7 @@
  
  /* This patch introduces alternative tags which can be switched on the fly for the
   * sole purpose of providing visual aid.
-@@ -310,7 +310,7 @@
+@@ -320,7 +320,7 @@
   * modules.
   * https://dwm.suckless.org/patches/centeredwindowname/
   */
@@ -90,7 +102,7 @@
  
  /* Draws a dot indicator overlayed on each tag icon for each client. The selected client
   * is drawn as a larger horizontal line.
-@@ -346,17 +346,17 @@
+@@ -356,17 +356,17 @@
   * https://github.com/bakkeby/dwm-flexipatch/issues/50 (_IS_FLOATING patch)
   * https://dwm.suckless.org/patches/ewmhtags/
   */
@@ -111,7 +123,7 @@
  
  /* With this patch dwm's built-in status bar is only shown when HOLDKEY is pressed
   * and the bar will now overlay the display.
-@@ -387,7 +387,7 @@
+@@ -397,7 +397,7 @@
   * toggled in unison when vanitygaps are toggled. Increasing or decreasing gaps during runtime
   * will not affect the bar padding.
   */
@@ -120,7 +132,7 @@
  
  /* Smart bar padding patch that automatically adjusts the padding when there is
   * only one client on the monitor. Works well with vanitygaps and barpadding
-@@ -458,7 +458,7 @@
+@@ -468,7 +468,7 @@
   * explicitly enabled.
   * https://github.com/bakkeby/patches/blob/master/dwm/dwm-barmodules-wintitleactions-6.2.diff
   */
@@ -129,7 +141,7 @@
  
  /***
   * Other patches
-@@ -474,7 +474,7 @@
+@@ -484,7 +484,7 @@
   * This patch interferes with the center transient windows patches.
   * https://dwm.suckless.org/patches/alwayscenter/
   */
@@ -138,7 +150,7 @@
  
  /* Allows for floating windows to be toggled to be always on top (aot).
   *
-@@ -539,7 +539,7 @@
+@@ -549,7 +549,7 @@
   *
   * https://github.com/bakkeby/patches/wiki/banish
   */
@@ -147,7 +159,7 @@
  
  /* This patch adds proper support for Right-To-Left languages. (such as Farsi, Arabic or Hebrew).
   *
-@@ -740,7 +740,7 @@
+@@ -750,7 +750,7 @@
  /* Switch focus only by mouse click and not sloppy (focus follows mouse pointer).
   * https://dwm.suckless.org/patches/focusonclick/
   */
@@ -156,7 +168,7 @@
  
  /* Selects the next window having the urgent flag regardless of the tag it is on.
   * The urgent flag can be artificially set with the following xdotool command on any window:
-@@ -926,7 +926,7 @@
+@@ -936,7 +936,7 @@
  #define NOBORDER_PATCH 0
  
  /* Add custom border width for floating winodws */
@@ -165,7 +177,7 @@
  
  /* Enable modifying or removing dmenu in config.def.h which resulted previously in a
   * compilation error because two lines of code hardcode dmenu into dwm.
-@@ -1437,13 +1437,13 @@
+@@ -1447,13 +1447,13 @@
   * https://github.com/bakkeby/patches/blob/master/dwm/dwm-vanitygaps-6.2.diff
   * https://github.com/bakkeby/patches/blob/master/dwm/dwm-cfacts-vanitygaps-6.2.diff
   */
@@ -181,7 +193,7 @@
  
  /* By default MOD+Tab will take the user back to the previous tag only. If the user keeps
   * using MOD+Tab then the view will switch back and forth between the current and previous tag.
-@@ -1476,7 +1476,7 @@
+@@ -1486,7 +1486,7 @@
  #define WINDOWROLERULE_PATCH 0
  
  /* Simple version of "windowmap" patch. Change XMoveWindow to XUnmapWindow for picom tracking. */
@@ -190,7 +202,7 @@
  
  /* The winview patch allows switching the view to that of a given client from the all-window
   * view (Mod-0) using a keyboard shortcut.
-@@ -1583,7 +1583,7 @@
+@@ -1593,7 +1593,7 @@
  /* Grid layout where nmaster controls the number of rows.
   * https://dwm.suckless.org/patches/nrowgrid/
   */

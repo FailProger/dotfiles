@@ -49,15 +49,6 @@ dwm__install() {
   patch -p1 < "$dwm_dir/dwm-flexipatch/patches.h.diff"
   cp "$dwm_dir/dwm-flexipatch/config.h" config.h
 
-  cd ..
-
-  git clone --depth 1 'https://github.com/bakkeby/flexipatch-finalizer'
-  cd flexipatch-finalizer
-
-  bash ./flexipatch-finalizer.sh -d ../dwm-flexipatch -o ../fin --run
-
-  cd ../fin
-
   make
   lib__as_root make install
 

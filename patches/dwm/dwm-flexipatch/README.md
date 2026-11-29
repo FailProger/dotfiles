@@ -13,7 +13,7 @@ For more about `dwm-flexipatch` see author: `https://github.com/bakkeby/dwm-flex
 2. First patch `my-patches.diff`
 3. Next copy `patches.def.h` to `patches.h` and patch `patches.h.diff`
 4. Copy `config.h`
-5. Finalize and make
+5. Mmake
 
 ### Step by step
 
@@ -30,17 +30,9 @@ cd dwm-flexipatch
 patch -p1 < ../my-patches.diff
 cp patches.def.h patches.h
 patch -p1 < ../patches.h.diff
-cp ../config-laptop.h config.h
-cd ..
-
-# Finalize dwm-flexipatch
-git clone --depth 1 'https://github.com/bakkeby/flexipatch-finalizer'
-cd flexipatch-finalizer
-./flexipatch-finalizer -d ../dwm-flexipatch -o ../fin --run
-cd ..
+cp ../config.h config.h
 
 # Make
-cd fin
 make
 sudo make install
 ```
