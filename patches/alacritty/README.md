@@ -26,7 +26,7 @@ git clone --depth 1 -b 'v0.17.0' 'https://github.com/alacritty/alacritty'
 cd alacritty
 
 # Patch
-patch -p1 < ../my-pacthes.diff
+patch -p1 < ../my-patches.diff
 
 # Build
 cargo build --release

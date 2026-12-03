@@ -31,7 +31,7 @@ alacritty__get_runtime_dependencies() {
 }
 
 alacritty__install() {
-  local repo=${ALACRITTY_REPO:-'https://github.com/alacritty/alacritty'}
+  local repo=${ALACRITTY_REPO:-https://github.com/alacritty/alacritty}
   local branch=${ALACRITTY_BRANCH:-}
 
   if [[ -z "$branch" ]]; then

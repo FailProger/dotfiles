@@ -28,7 +28,7 @@ git clone --depth 1 'https://github.com/pijulius/picom'
 cd picom
 
 # Patch
-patch -p1 < ../my-pacthes.diff
+patch -p1 < ../my-patches.diff
 cp ../animation_presets.conf data/animation_presets.conf
 
 # Setup project
