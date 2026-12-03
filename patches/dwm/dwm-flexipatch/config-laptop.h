@@ -8,14 +8,14 @@
 static const unsigned int borderpx         = 0;   /* border pixel of windows */
 static const unsigned int floatingborderpx = 2;   /* border pixel of floating windows */
 static const unsigned int snap             = 32;  /* snap pixel */
-static const unsigned int gappih           = 0;   /* horiz inner gap between windows */
-static const unsigned int gappiv           = 0;   /* vert inner gap between windows */
-static const unsigned int gappoh           = 0;   /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov           = 0;   /* vert outer gap between windows and screen edge */
+static const unsigned int gappih           = 4;  /* horiz inner gap between windows */
+static const unsigned int gappiv           = 4;  /* vert inner gap between windows */
+static const unsigned int gappoh           = 8;  /* horiz outer gap between windows and screen edge */
+static const unsigned int gappov           = 8;  /* vert outer gap between windows and screen edge */
 static const int smartgaps_fact            = 1;   /* gap factor when there is only one client; 0 = no gaps, 3 = 3x outer gaps */
 static const int showbar                   = 1;   /* 0 means no bar */
 static const int topbar                    = 1;   /* 0 means bottom bar */
-static const int bar_height                = 0;   /* 0 means derive from font, >= 1 explicit height */
+static const int bar_height                = 20;  /* 0 means derive from font, >= 1 explicit height */
 #define ICONSIZE 14                               /* icon size */
 #define ICONSPACING 5                             /* space between icon and title */
 static const int focusonwheel              = 0;
@@ -36,51 +36,64 @@ static char c000000[]                      = "#000000"; // placeholder value
 
 static char grey_color_10[]                = "#222222"; // bg
 static char grey_color_20[]                = "#444444"; // border
-static char grey_color_30[]                = "#666666"; // bg sel
-static char grey_color_40[]                = "#bbbbbb"; // fg
+static char grey_color_30[]                = "#bbbbbb"; // fg
+static char grey_color_40[]                = "#eeeeee"; // fg sel
 
-static char white_color[]                  = "#eeeeee"; // fg sel
+static char accent_color[]                 = "#b55a71"; // bg sel, border sel, floating
 
-static char color_2[]                      = "#bc5653";
 static char color_6[]                      = "#aa6292";
 
-#define FG_COLOR grey_color_40
-#define FG_SEL_COLOR white_color
+#define FG_COLOR grey_color_30
 #define BG_COLOR grey_color_10
-#define BG_SEL_COLOR grey_color_30
 #define BORDER_COLOR grey_color_20
-#define FL_BORDER_COLOR color_2
-#define ACCENT_COLOR grey_color_30
+
+#define FG_SEL_COLOR grey_color_40
+#define BG_SEL_COLOR accent_color
+#define BORDER_SEL_COLOR c000000
+
+#define FLOATING_COLOR accent_color
+
 #define LT_SYM_COLOR color_6
 
-static const unsigned int baralpha = 0xd0;
-static const unsigned int borderalpha = OPAQUE;
+// Alpha
+static const unsigned int a0   = 0x00;
+static const unsigned int a73  = 0xbb;
+
+#define BG_ALPHA a73
+#define BORDER_ALPHA OPAQUE
+
 static const unsigned int alphas[][3] = {
 	/*                       fg      bg        border     */
-	[SchemeNorm]         = { OPAQUE, baralpha, borderalpha },
-	[SchemeSel]          = { OPAQUE, baralpha, borderalpha },
-	[SchemeTagsNorm]     = { OPAQUE, baralpha, borderalpha },
-	[SchemeTagsSel]      = { OPAQUE, baralpha, borderalpha },
-	[SchemeLtSymbol]     = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexActTTB]   = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexActMONO]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexActGRD1]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexActFloat] = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexInaTTB]   = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexInaMONO]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexInaGRD1]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexInaFloat] = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexSelTTB]   = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexSelMONO]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexSelGRD1]  = { OPAQUE, baralpha, borderalpha },
-	[SchemeFlexSelFloat] = { OPAQUE, baralpha, borderalpha },
+	// Default
+	[SchemeNorm]         = { a0,     BG_ALPHA, a0 },
+	[SchemeSel]          = { a0,     a0,       BG_ALPHA },
+	[SchemeTagsNorm]     = { OPAQUE, BG_ALPHA, a0 },
+	[SchemeTagsSel]      = { OPAQUE, BG_ALPHA, a0 },
+	// Layout symbol
+	[SchemeLtSymbol]     = { OPAQUE, BG_ALPHA, a0 },
+	// Tile layout
+	[SchemeFlexActTTB]   = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexInaTTB]   = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexSelTTB]   = { OPAQUE, OPAQUE,   OPAQUE },
+	// Monocle layout
+	[SchemeFlexActMONO]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexInaMONO]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexSelMONO]  = { OPAQUE, OPAQUE,   OPAQUE },
+	// Nrowgrid layout
+	[SchemeFlexActGRD1]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexInaGRD1]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexSelGRD1]  = { OPAQUE, OPAQUE,   OPAQUE },
+	// Float window
+	[SchemeFlexActFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexInaFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
+	[SchemeFlexSelFloat] = { OPAQUE, OPAQUE,   OPAQUE },
 };
 
 static char *colors[][ColCount] = {
 	/*                       fg                bg                border                float border */
 	// Default
 	[SchemeNorm]         = { c000000,          BG_COLOR,         c000000,              c000000 },
-	[SchemeSel]          = { c000000,          c000000,          BORDER_COLOR,         c000000 },
+	[SchemeSel]          = { c000000,          c000000,          BG_COLOR,             c000000 },
 	[SchemeTagsNorm]     = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
 	[SchemeTagsSel]      = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
 	// Layout symbol
@@ -88,19 +101,19 @@ static char *colors[][ColCount] = {
 	// Tile layout
 	[SchemeFlexActTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
 	[SchemeFlexInaTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelTTB]   = { FG_SEL_COLOR,     BG_SEL_COLOR,     FL_BORDER_COLOR,      c000000 },
+	[SchemeFlexSelTTB]   = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
 	// Monocle layout
 	[SchemeFlexActMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
 	[SchemeFlexInaMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelMONO]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     FL_BORDER_COLOR,      c000000 },
+	[SchemeFlexSelMONO]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
 	// Nrowgrid layout
 	[SchemeFlexActGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
 	[SchemeFlexInaGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelGRD1]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     FL_BORDER_COLOR,      c000000 },
+	[SchemeFlexSelGRD1]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
 	// Float window
 	[SchemeFlexActFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
 	[SchemeFlexInaFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FL_BORDER_COLOR,  FL_BORDER_COLOR,      c000000 },
+	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FLOATING_COLOR,   FLOATING_COLOR,       c000000 },
 };
 
 // Tags
@@ -174,18 +187,15 @@ static void setlayoutpreset(const Arg *arg)
 
 // Commands
 static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
-static const char *dmenucmd[] = {
-	"j4-dmenu-desktop",
-	"--dmenu=dmenu -i -p '>' -sb '#666666' -sf '#eeeeee' -nb '#222222' -fn 'Hack Nerd Font:size=10'",
-	"--no-generic",
-	NULL
-};
+static const char *dmenucmd[] = { "j4-dmenu-desktop", "--dmenu=dmenu -i -sb '#b55a71' -sf '#eeeeee' -nb '#222222' -fn 'Hack Nerd Font:size=10'", "--no-generic", NULL };
 static const char *termcmd[]  = { "x-terminal-emulator", NULL };
+static const char *flameshotcmd[] = { "flameshot", "gui", NULL };
 
 static const Key keys[] = {
 	/* modifier                     key            function                argument */
 	{ MODKEY,                       XK_d,          spawn,                  {.v = dmenucmd } },
 	{ MODKEY, 				              XK_Return,     spawn,                  {.v = termcmd } },
+	{ 0,                            XK_Print,      spawn,                  {.v = flameshotcmd } },
 	{ MODKEY,                       XK_b,          togglebar,              {0} },
 	{ MODKEY,                       XK_j,          focusstack,             {.i = +1 } },
 	{ MODKEY,                       XK_k,          focusstack,             {.i = -1 } },
@@ -210,18 +220,8 @@ static const Key keys[] = {
 };
 
 // Button definitions
-// Click can be ClkTagBar, ClkLtSymbol, ClkStatusText, ClkWinTitle, ClkClientWin, or ClkRootWin
 static const Button buttons[] = {
 	/* click                event mask           button          function        argument */
-	{ ClkLtSymbol,          0,                   Button1,        setlayout,      {0} },
-	{ ClkLtSymbol,          0,                   Button3,        setlayout,      {.v = &layouts[2]} },
-	{ ClkWinTitle,          0,                   Button2,        zoom,           {0} },
-	{ ClkStatusText,        0,                   Button2,        spawn,          {.v = termcmd } },
 	{ ClkClientWin,         MODKEY,              Button1,        movemouse,      {0} },
-	{ ClkClientWin,         MODKEY,              Button2,        togglefloating, {0} },
 	{ ClkClientWin,         MODKEY,              Button3,        resizemouse,    {0} },
-	{ ClkTagBar,            0,                   Button1,        view,           {0} },
-	{ ClkTagBar,            0,                   Button3,        toggleview,     {0} },
-	{ ClkTagBar,            MODKEY,              Button1,        tag,            {0} },
-	{ ClkTagBar,            MODKEY,              Button3,        toggletag,      {0} },
 };

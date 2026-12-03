@@ -68,8 +68,8 @@ picom__get_runtime_dependencies() {
 }
 
 picom__install() {
-  local repo=${PICOM_REPO:-'https://github.com/pijulius/picom'}
-  local branch="${PICOM_BRANCH:-'next'}"
+  local repo=${PICOM_REPO:-https://github.com/pijulius/picom}
+  local branch="${PICOM_BRANCH:-next}"
   local prefix='/usr/local'
 
   local picom_dir="$PATCHES_DIR/picom"
