@@ -32,14 +32,14 @@ static const char *fonts[]                 = { "Hack Nerd Font:size=10" };
 static const char dmenufont[]              = "Hack Nerd Font:size=10";
 
 // Colors
-static char c000000[]                      = "#000000"; // placeholder value
+static char c000000[]                      = "#000000";   // placeholder value
 
-static char grey_color_10[]                = "#222222"; // bg
-static char grey_color_20[]                = "#444444"; // border
-static char grey_color_30[]                = "#bbbbbb"; // fg
-static char grey_color_40[]                = "#eeeeee"; // fg sel
+static char grey_color_10[]                = "#222222";   // bg
+static char grey_color_20[]                = "#444444";   // border
+static char grey_color_30[]                = "#bbbbbb";   // fg
+static char grey_color_40[]                = "#eeeeee";   // fg sel
 
-static char accent_color[]                 = "#b55a71"; // bg sel, border sel, floating
+static char accent_color[]                 = "#b55a71";   // bg sel, border sel, floating sel
 
 static char color_6[]                      = "#aa6292";
 
@@ -51,9 +51,37 @@ static char color_6[]                      = "#aa6292";
 #define BG_SEL_COLOR accent_color
 #define BORDER_SEL_COLOR c000000
 
-#define FLOATING_COLOR accent_color
+#define FL_COLOR grey_color_20
+#define FL_SEL_COLOR accent_color
 
 #define LT_SYM_COLOR color_6
+
+static char *colors[][ColCount] = {
+	/*                       fg                bg                border                float border */
+	// Default
+	[SchemeNorm]         = { c000000,          BG_COLOR,         c000000,              c000000 },
+	[SchemeSel]          = { c000000,          c000000,          BG_COLOR,             c000000 },
+	[SchemeTagsNorm]     = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
+	[SchemeTagsSel]      = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
+	// Layout symbol
+	[SchemeLtSymbol]     = { LT_SYM_COLOR,     BG_COLOR,         c000000,              c000000 },
+	// Tile layout
+	[SchemeFlexActTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexInaTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexSelTTB]   = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
+	// Monocle layout
+	[SchemeFlexActMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexInaMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexSelMONO]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
+	// Nrowgrid layout
+	[SchemeFlexActGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexInaGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
+	[SchemeFlexSelGRD1]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
+	// Float window
+	[SchemeFlexActFloat] = { FG_COLOR,         BG_COLOR,         FL_COLOR,             c000000 },
+	[SchemeFlexInaFloat] = { FG_COLOR,         BG_COLOR,         FL_COLOR,             c000000 },
+	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FL_SEL_COLOR,     FL_SEL_COLOR,         c000000 },
+};
 
 // Alpha
 static const unsigned int a0   = 0x00;
@@ -87,33 +115,6 @@ static const unsigned int alphas[][3] = {
 	[SchemeFlexActFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
 	[SchemeFlexInaFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
 	[SchemeFlexSelFloat] = { OPAQUE, OPAQUE,   OPAQUE },
-};
-
-static char *colors[][ColCount] = {
-	/*                       fg                bg                border                float border */
-	// Default
-	[SchemeNorm]         = { c000000,          BG_COLOR,         c000000,              c000000 },
-	[SchemeSel]          = { c000000,          c000000,          BG_COLOR,             c000000 },
-	[SchemeTagsNorm]     = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
-	[SchemeTagsSel]      = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
-	// Layout symbol
-	[SchemeLtSymbol]     = { LT_SYM_COLOR,     BG_COLOR,         c000000,              c000000 },
-	// Tile layout
-	[SchemeFlexActTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexInaTTB]   = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelTTB]   = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
-	// Monocle layout
-	[SchemeFlexActMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexInaMONO]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelMONO]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
-	// Nrowgrid layout
-	[SchemeFlexActGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexInaGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelGRD1]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
-	// Float window
-	[SchemeFlexActFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexInaFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FLOATING_COLOR,   FLOATING_COLOR,       c000000 },
 };
 
 // Tags

@@ -70,7 +70,12 @@ picom__get_runtime_dependencies() {
 picom__install() {
   local repo=${PICOM_REPO:-https://github.com/pijulius/picom}
   local branch="${PICOM_BRANCH:-next}"
+  local patch=${PICOM_PATCH:-}
   local prefix='/usr/local'
+
+  if [[ -z "$patch" ]]; then
+    patch=1
+  fi
 
   local picom_dir="$PATCHES_DIR/picom"
   local workdir
@@ -82,8 +87,10 @@ picom__install() {
   git clone --depth 1 --branch "$branch" "$repo" picom
   cd picom
 
-  patch -p1 < "$picom_dir/my-patches.diff"
-  cp "$picom_dir/animation_presets.conf" data/animation_presets.conf
+  if [[ $patch -eq 1 ]]; then
+    patch -p1 < "$picom_dir/my-patches.diff"
+    cp "$picom_dir/animation_presets.conf" data/animation_presets.conf
+  fi
 
   meson setup \
     --buildtype=release \

@@ -33,9 +33,14 @@ alacritty__get_runtime_dependencies() {
 alacritty__install() {
   local repo=${ALACRITTY_REPO:-https://github.com/alacritty/alacritty}
   local branch=${ALACRITTY_BRANCH:-}
+  local patch=${ALACRITTY_PATCH:-}
 
   if [[ -z "$branch" ]]; then
     branch="$(lib__git_get_latest_release_tag "$repo")"
+  fi
+
+  if [[ -z "$patch" ]]; then
+    patch=1
   fi
 
   local alacritty_dir="$PATCHES_DIR/alacritty"
@@ -52,7 +57,9 @@ alacritty__install() {
   rustup override set stable
   rustup update stable
 
-  patch -p1 < "$alacritty_dir/my-patches.diff"
+  if [[ $patch -eq 1 ]]; then
+    patch -p1 < "$alacritty_dir/my-patches.diff"
+  fi
 
   cargo build --release
 
