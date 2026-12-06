@@ -1,0 +1,155 @@
+# --- PATCHES.H ---
+
+--- a/patches.h
++++ b/patches.h
+@@ -29,7 +29,7 @@
+  * dwmblocks: https://github.com/torrinfail/dwmblocks
+  * https://dwm.suckless.org/patches/statuscmd/
+  */
+-#define BAR_DWMBLOCKS_PATCH 0
++#define BAR_DWMBLOCKS_PATCH 1
+ 
+ /* Originally the dwmblocks + statuscmd patch used a user defined signal (SIGUSR1)
+  * for communicating with dwmblocks to indicate update signal and what button was
+@@ -65,17 +65,17 @@
+  * taps into the many layout options that flextile-deluxe offers to produce a window
+  * title section in the bar that is representative of what is shown on screen.
+  */
+-#define BAR_FLEXWINTITLE_PATCH 0
++#define BAR_FLEXWINTITLE_PATCH 1
+ 
+ /* Default floating scheme work only at TTB layout, because other do not have master
+  * and stack mode. This patch mark all floating windows as floating scheme with any layout.
+  */
+-#define BAR_FIX_FLEXWINTITLE_FLOATING_SCHEME_PATCH 0
++#define BAR_FIX_FLEXWINTITLE_FLOATING_SCHEME_PATCH 1
+ 
+ /* Default in TTB layout floating windows have specific title width, but it do not work
+  * in other layouts. This patch add uniform title width for floating windows for any layout.
+  */
+-#define BAR_FLEXWINTITLE_UNIFORM_FLOATING_TITLE_WIDTH_PATCH 0
++#define BAR_FLEXWINTITLE_UNIFORM_FLOATING_TITLE_WIDTH_PATCH 1
+ 
+ /* Adds buttons to the bar that can be used to launch applications.
+  * https://dwm.suckless.org/patches/launcher/
+@@ -95,7 +95,7 @@
+ #define BAR_LTSYMBOL_PATCH 1
+ 
+ /* Adds a colour schme for the layout symbol */
+-#define BAR_LTSYMBOL_SCHEME_PATCH 0
++#define BAR_LTSYMBOL_SCHEME_PATCH 1
+ 
+ /* Adds powerline arrows for the status.
+  * This uses statuscolors logic for choosing colors for the powerline. As these markers
+@@ -169,7 +169,7 @@
+  * This patch is incompatible with the extrabar patch.
+  * https://dwm.suckless.org/patches/status2d/
+  */
+-#define BAR_STATUS2D_PATCH 0
++#define BAR_STATUS2D_PATCH 1
+ 
+ /* Supplementary patch should you want to disable alpha for the status2d section */
+ #define BAR_STATUS2D_NO_ALPHA_PATCH 0
+@@ -185,13 +185,13 @@
+ /* The systray patch adds systray for the status bar.
+  * https://dwm.suckless.org/patches/systray/
+  */
+-#define BAR_SYSTRAY_PATCH 0
++#define BAR_SYSTRAY_PATCH 1
+ 
+ /* Show tag symbols in the bar. */
+ #define BAR_TAGS_PATCH 1
+ 
+ /* Show square indicator in left top of tag*/
+-#define BAR_TAG_INDICATOR_PATCH 1
++#define BAR_TAG_INDICATOR_PATCH 0
+ 
+ /* Show tag symbols + class of master window in the bar.
+  * https://dwm.suckless.org/patches/taglabels/
+@@ -225,7 +225,7 @@
+ #define BAR_WINICON_NOTITLE_PATCH 0
+ 
+ /* Show window title in bar */
+-#define BAR_WINTITLE_PATCH 1
++#define BAR_WINTITLE_PATCH 0
+ 
+ /* Shows window titles in the bar, but only for floating clients.
+  * This depends on code from the flexwintitle patch.
+@@ -320,7 +320,7 @@
+  * modules.
+  * https://dwm.suckless.org/patches/centeredwindowname/
+  */
+-#define BAR_CENTEREDWINDOWNAME_PATCH 0
++#define BAR_CENTEREDWINDOWNAME_PATCH 1
+ 
+ /* Draws a dot indicator overlayed on each tag icon for each client. The selected client
+  * is drawn as a larger horizontal line.
+@@ -366,7 +366,7 @@
+ /* This patch prevents dwm from drawing tags with no clients (i.e. vacant) on the bar.
+  * https://dwm.suckless.org/patches/hide_vacant_tags/
+  */
+-#define BAR_HIDEVACANTTAGS_PATCH 0
++#define BAR_HIDEVACANTTAGS_PATCH 1
+ 
+ /* With this patch dwm's built-in status bar is only shown when HOLDKEY is pressed
+  * and the bar will now overlay the display.
+@@ -468,7 +468,7 @@
+  * explicitly enabled.
+  * https://github.com/bakkeby/patches/blob/master/dwm/dwm-barmodules-wintitleactions-6.2.diff
+  */
+-#define BAR_WINTITLEACTIONS_PATCH BAR_AWESOMEBAR_PATCH || BAR_TABGROUPS_PATCH || BAR_FLEXWINTITLE_PATCH
++#define BAR_WINTITLEACTIONS_PATCH 0
+ 
+ /***
+  * Other patches
+@@ -484,7 +484,7 @@
+  * This patch interferes with the center transient windows patches.
+  * https://dwm.suckless.org/patches/alwayscenter/
+  */
+-#define ALWAYSCENTER_PATCH 0
++#define ALWAYSCENTER_PATCH 1
+ 
+ /* Allows for floating windows to be toggled to be always on top (aot).
+  *
+@@ -549,7 +549,7 @@
+  *
+  * https://github.com/bakkeby/patches/wiki/banish
+  */
+-#define BANISH_PATCH 0
++#define BANISH_PATCH 1
+ 
+ /* This patch adds proper support for Right-To-Left languages. (such as Farsi, Arabic or Hebrew).
+  *
+@@ -750,7 +750,7 @@
+ /* Switch focus only by mouse click and not sloppy (focus follows mouse pointer).
+  * https://dwm.suckless.org/patches/focusonclick/
+  */
+-#define FOCUSONCLICK_PATCH 0
++#define FOCUSONCLICK_PATCH 1
+ 
+ /* Selects the next window having the urgent flag regardless of the tag it is on.
+  * The urgent flag can be artificially set with the following xdotool command on any window:
+@@ -1593,7 +1593,7 @@
+ /* Grid layout where nmaster controls the number of rows.
+  * https://dwm.suckless.org/patches/nrowgrid/
+  */
+-#define NROWGRID_LAYOUT 0
++#define NROWGRID_LAYOUT 1
+ 
+ /* The default tile layout.
+  * This can be optionally disabled in favour of other layouts.
+
+
+# --- CONFIG.MK ---
+
+--- a/config.mk
++++ b/config.mk
+@@ -52,7 +52,7 @@ FREETYPEINC = /usr/include/freetype2
+ #IMLIB2LIBS = -lImlib2
+ 
+ # Uncomment for the banish patch / BANISH_PATCH (for mouse related features)
+-#XILIB = `pkg-config --libs xi xfixes`
++XILIB = `pkg-config --libs xi xfixes`
+ 
+ # Uncomment for the bidi patch
+ #BDINC = `pkg-config --cflags fribidi`

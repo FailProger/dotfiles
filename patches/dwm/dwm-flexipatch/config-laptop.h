@@ -5,89 +5,42 @@
 #define CMD(...)   { .v = (const char*[]){ __VA_ARGS__, NULL } }
 
 /* appearance */
-static const unsigned int borderpx         = 0;   /* border pixel of windows */
-static const unsigned int floatingborderpx = 2;   /* border pixel of floating windows */
+static const unsigned int borderpx         = 2;   /* border pixel of windows */
 static const unsigned int snap             = 32;  /* snap pixel */
-static const unsigned int gappih           = 4;  /* horiz inner gap between windows */
-static const unsigned int gappiv           = 4;  /* vert inner gap between windows */
-static const unsigned int gappoh           = 8;  /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov           = 8;  /* vert outer gap between windows and screen edge */
-static const int smartgaps_fact            = 1;   /* gap factor when there is only one client; 0 = no gaps, 3 = 3x outer gaps */
 static const int showbar                   = 1;   /* 0 means no bar */
 static const int topbar                    = 1;   /* 0 means bottom bar */
-static const int bar_height                = 20;  /* 0 means derive from font, >= 1 explicit height */
-#define ICONSIZE 14                               /* icon size */
-#define ICONSPACING 5                             /* space between icon and title */
 static const int focusonwheel              = 0;
 static const unsigned int systrayspacing   = 2;   /* systray spacing */
 static const int showsystray               = 1;   /* 0 means no systray */
-static const unsigned int ulinepad         = 0;   /* horizontal padding between the underline and tag */
-static const unsigned int ulinestroke      = 2;   /* thickness / height of the underline */
-static const unsigned int ulinevoffset     = 0;   /* how far above the bottom of the bar the line should appear */
-static const int ulineall                  = 0;   /* 1 to show underline on all tags, 0 for just the active ones */
-static const int ulinetop                  = 0;   /* 1 to show the underline above the tags, rather than under */
 
 /* Indicators: see patch/bar_indicators.h for options */
 static const char *fonts[]                 = { "Hack Nerd Font:size=10" };
 static const char dmenufont[]              = "Hack Nerd Font:size=10";
 
 // Colors
-static char c000000[]                      = "#000000"; // placeholder value
+static char c000000[]                      = "#000000";   // placeholder value
 
-static char grey_color_10[]                = "#222222"; // bg
-static char grey_color_20[]                = "#444444"; // border
-static char grey_color_30[]                = "#bbbbbb"; // fg
-static char grey_color_40[]                = "#eeeeee"; // fg sel
+static char grey_color_10[]                = "#222222";   // bg
+static char grey_color_20[]                = "#444444";   // border
+static char grey_color_30[]                = "#bbbbbb";   // fg
+static char grey_color_40[]                = "#eeeeee";   // fg sel
 
-static char accent_color[]                 = "#b55a71"; // bg sel, border sel, floating
+static char accent_color[]                 = "#b55a71";   // bg sel, border sel, floating
 
 static char color_6[]                      = "#aa6292";
 
 #define FG_COLOR grey_color_30
 #define BG_COLOR grey_color_10
-#define BORDER_COLOR grey_color_20
+#define BORDER_COLOR grey_color_10
 
 #define FG_SEL_COLOR grey_color_40
 #define BG_SEL_COLOR accent_color
-#define BORDER_SEL_COLOR c000000
+#define BORDER_SEL_COLOR accent_color
 
-#define FLOATING_COLOR accent_color
+#define FL_COLOR grey_color_20
+#define FL_SEL_COLOR accent_color
 
 #define LT_SYM_COLOR color_6
-
-// Alpha
-static const unsigned int a0   = 0x00;
-static const unsigned int a73  = 0xbb;
-
-#define BG_ALPHA a73
-#define BORDER_ALPHA OPAQUE
-
-static const unsigned int alphas[][3] = {
-	/*                       fg      bg        border     */
-	// Default
-	[SchemeNorm]         = { a0,     BG_ALPHA, a0 },
-	[SchemeSel]          = { a0,     a0,       BG_ALPHA },
-	[SchemeTagsNorm]     = { OPAQUE, BG_ALPHA, a0 },
-	[SchemeTagsSel]      = { OPAQUE, BG_ALPHA, a0 },
-	// Layout symbol
-	[SchemeLtSymbol]     = { OPAQUE, BG_ALPHA, a0 },
-	// Tile layout
-	[SchemeFlexActTTB]   = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexInaTTB]   = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexSelTTB]   = { OPAQUE, OPAQUE,   OPAQUE },
-	// Monocle layout
-	[SchemeFlexActMONO]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexInaMONO]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexSelMONO]  = { OPAQUE, OPAQUE,   OPAQUE },
-	// Nrowgrid layout
-	[SchemeFlexActGRD1]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexInaGRD1]  = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexSelGRD1]  = { OPAQUE, OPAQUE,   OPAQUE },
-	// Float window
-	[SchemeFlexActFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexInaFloat] = { OPAQUE, BG_ALPHA, BORDER_ALPHA },
-	[SchemeFlexSelFloat] = { OPAQUE, OPAQUE,   OPAQUE },
-};
 
 static char *colors[][ColCount] = {
 	/*                       fg                bg                border                float border */
@@ -95,7 +48,7 @@ static char *colors[][ColCount] = {
 	[SchemeNorm]         = { c000000,          BG_COLOR,         c000000,              c000000 },
 	[SchemeSel]          = { c000000,          c000000,          BG_COLOR,             c000000 },
 	[SchemeTagsNorm]     = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
-	[SchemeTagsSel]      = { FG_COLOR,         BG_COLOR,         c000000,              c000000 },
+	[SchemeTagsSel]      = { FG_COLOR,         BG_SEL_COLOR,     c000000,              c000000 },
 	// Layout symbol
 	[SchemeLtSymbol]     = { LT_SYM_COLOR,     BG_COLOR,         c000000,              c000000 },
 	// Tile layout
@@ -111,9 +64,9 @@ static char *colors[][ColCount] = {
 	[SchemeFlexInaGRD1]  = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
 	[SchemeFlexSelGRD1]  = { FG_SEL_COLOR,     BG_SEL_COLOR,     BORDER_SEL_COLOR,     c000000 },
 	// Float window
-	[SchemeFlexActFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexInaFloat] = { FG_COLOR,         BG_COLOR,         BORDER_COLOR,         c000000 },
-	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FLOATING_COLOR,   FLOATING_COLOR,       c000000 },
+	[SchemeFlexActFloat] = { FG_COLOR,         BG_COLOR,         FL_COLOR,             c000000 },
+	[SchemeFlexInaFloat] = { FG_COLOR,         BG_COLOR,         FL_COLOR,             c000000 },
+	[SchemeFlexSelFloat] = { FG_SEL_COLOR,     FL_SEL_COLOR,     FL_SEL_COLOR,         c000000 },
 };
 
 // Tags
