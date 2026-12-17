@@ -1,5 +1,5 @@
 #!/bin/sh
-# Display the current time in HH:MM.
+# Display the current time in HH:MM:SS.
 
 format='+%H:%M:%S'
 datetime=$(date "$format")

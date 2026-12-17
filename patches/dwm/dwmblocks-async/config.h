@@ -5,7 +5,7 @@
 #define DELIMITER "  "
 
 // Maximum number of Unicode characters that a block can output.
-#define MAX_BLOCK_OUTPUT_LENGTH 30
+#define MAX_BLOCK_OUTPUT_LENGTH 64
 
 // Control whether blocks are clickable.
 #define CLICKABLE_BLOCKS 0
@@ -20,8 +20,7 @@
 #define BLOCKS(X) \
     X("", "$HOME/.local/bin/statusbar/disk.sh", 1800, 0) \
     X("", "$HOME/.local/bin/statusbar/memory.sh", 5, 0) \
-    X("", "$HOME/.local/bin/statusbar/loadavg.sh", 5, 0) \
-    X("", "$HOME/.local/bin/statusbar/volume.sh", 1, 0) \
+    X("", "$HOME/.local/bin/statusbar/volume.sh", 0, 1) \
     X("", "$HOME/.local/bin/statusbar/date.sh", 1, 0) \
 
 #endif  // CONFIG_H

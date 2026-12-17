@@ -1,4 +1,5 @@
 # --- COLORS ---
+
 # Primary colors
 color1='#1c1c1c'
 color2='#bc5653'
@@ -9,16 +10,16 @@ color6='#aa6292'
 color7='#70c0b1'
 color8='#cacaca'
 
+
 # --- FUNCTIONS ---
+
 display() {
-    local value=${1:?'Do not get value to display!'}
     local color_number=${2:-}
 
     if [ -z "$color_number" ]; then
         case "$(basename "$0")" in
             disk.sh) color_number=3 ;;
-            memory.sh) color_number=8 ;;
-            loadavg.sh) color_number=4 ;;
+            memory.sh) color_number=4 ;;
             volume.sh) color_number=8 ;;
             date.sh) color_number=5 ;;
             *) color_number=8 ;;
@@ -37,5 +38,5 @@ display() {
         *) color=$color8 ;;
     esac
 
-    echo "^c${color}^${value}^d^"
+    printf "^c%s^%s^d^" "$color" "${1:-}"
 }

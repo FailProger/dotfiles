@@ -15,8 +15,8 @@ static const unsigned int gappov           = 16;  /* vert outer gap between wind
 static const int smartgaps_fact            = 1;   /* gap factor when there is only one client; 0 = no gaps, 3 = 3x outer gaps */
 static const int showbar                   = 1;   /* 0 means no bar */
 static const int topbar                    = 1;   /* 0 means bottom bar */
-static const int bar_height                = 20;  /* 0 means derive from font, >= 1 explicit height */
-#define ICONSIZE 14                               /* icon size */
+static const int bar_height                = 22;  /* 0 means derive from font, >= 1 explicit height */
+#define ICONSIZE 16                               /* icon size */
 #define ICONSPACING 5                             /* space between icon and title */
 static const int focusonwheel              = 0;
 static const unsigned int systrayspacing   = 2;   /* systray spacing */
@@ -192,32 +192,42 @@ static const char *dmenucmd[] = { "j4-dmenu-desktop", "--dmenu=dmenu -i -sb '#b5
 static const char *termcmd[]  = { "x-terminal-emulator", NULL };
 static const char *flameshotcmd[] = { "flameshot", "gui", NULL };
 
+// Include keysym
+#include <X11/XF86keysym.h>
+
 static const Key keys[] = {
-	/* modifier                     key            function                argument */
-	{ MODKEY,                       XK_d,          spawn,                  {.v = dmenucmd } },
-	{ MODKEY, 				              XK_Return,     spawn,                  {.v = termcmd } },
-	{ 0,                            XK_Print,      spawn,                  {.v = flameshotcmd } },
-	{ MODKEY,                       XK_b,          togglebar,              {0} },
-	{ MODKEY,                       XK_j,          focusstack,             {.i = +1 } },
-	{ MODKEY,                       XK_k,          focusstack,             {.i = -1 } },
-	{ MODKEY,                       XK_h,          setmfact,               {.f = -0.05} },
-	{ MODKEY,                       XK_l,          setmfact,               {.f = +0.05} },
-	{ MODKEY,                       XK_BackSpace,  zoom,                   {0} },
-	{ MODKEY,                       XK_q,          killclient,             {0} },
-	{ MODKEY|ShiftMask,             XK_e,          quit,                   {0} },
-	{ MODKEY,                       XK_t,          setlayoutpreset,        {.v = &layoutpresets[0]} },
-	{ MODKEY,                       XK_m,          setlayoutpreset,        {.v = &layoutpresets[1]} },
-	{ MODKEY,                       XK_c,          setlayoutpreset,        {.v = &layoutpresets[2]} },
-	{ MODKEY,                       XK_space,      togglefloating,         {0} },
-	TAGKEYS(                        XK_1,                                  0)
-	TAGKEYS(                        XK_2,                                  1)
-	TAGKEYS(                        XK_3,                                  2)
-	TAGKEYS(                        XK_4,                                  3)
-	TAGKEYS(                        XK_5,                                  4)
-	TAGKEYS(                        XK_6,                                  5)
-	TAGKEYS(                        XK_7,                                  6)
-	TAGKEYS(                        XK_8,                                  7)
-	TAGKEYS(                        XK_9,                                  8)
+	/* modifier                     key                      function                argument */
+	{ MODKEY,                       XK_d,                    spawn,                  {.v = dmenucmd } },
+	{ MODKEY, 				              XK_Return,               spawn,                  {.v = termcmd } },
+	{ 0,                            XK_Print,                spawn,                  {.v = flameshotcmd } },
+	{ 0,                            XF86XK_AudioRaiseVolume, spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh up && kill -35 $(pidof dwmblocks)") },
+	{ 0,                            XF86XK_AudioLowerVolume, spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh down && kill -35 $(pidof dwmblocks)") },
+	{ 0,                            XF86XK_AudioMute,        spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh mute && kill -35 $(pidof dwmblocks)") },
+	{ MODKEY,                       XK_F1,                   spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh set-target SYS && kill -35 $(pidof dwmblocks)") },
+	{ MODKEY,                       XK_F2,                   spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh set-target MUS && kill -35 $(pidof dwmblocks)") },
+	{ MODKEY,                       XK_F3,                   spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh set-target DAW && kill -35 $(pidof dwmblocks)") },
+	{ MODKEY,                       XK_F4,                   spawn,                  SHCMD("$HOME/.local/bin/statusbar/volume.sh set-target VOI && kill -35 $(pidof dwmblocks)") },
+	{ MODKEY,                       XK_b,                    togglebar,              {0} },
+	{ MODKEY,                       XK_j,                    focusstack,             {.i = +1 } },
+	{ MODKEY,                       XK_k,                    focusstack,             {.i = -1 } },
+	{ MODKEY,                       XK_h,                    setmfact,               {.f = -0.05} },
+	{ MODKEY,                       XK_l,                    setmfact,               {.f = +0.05} },
+	{ MODKEY,                       XK_BackSpace,            zoom,                   {0} },
+	{ MODKEY,                       XK_q,                    killclient,             {0} },
+	{ MODKEY|ShiftMask,             XK_e,                    quit,                   {0} },
+	{ MODKEY,                       XK_t,                    setlayoutpreset,        {.v = &layoutpresets[0]} },
+	{ MODKEY,                       XK_m,                    setlayoutpreset,        {.v = &layoutpresets[1]} },
+	{ MODKEY,                       XK_c,                    setlayoutpreset,        {.v = &layoutpresets[2]} },
+	{ MODKEY,                       XK_space,                togglefloating,         {0} },
+	TAGKEYS(                        XK_1,                                            0)
+	TAGKEYS(                        XK_2,                                            1)
+	TAGKEYS(                        XK_3,                                            2)
+	TAGKEYS(                        XK_4,                                            3)
+	TAGKEYS(                        XK_5,                                            4)
+	TAGKEYS(                        XK_6,                                            5)
+	TAGKEYS(                        XK_7,                                            6)
+	TAGKEYS(                        XK_8,                                            7)
+	TAGKEYS(                        XK_9,                                            8)
 };
 
 // Button definitions
