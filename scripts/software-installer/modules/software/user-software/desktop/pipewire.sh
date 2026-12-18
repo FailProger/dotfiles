@@ -9,10 +9,15 @@ pipewire__get_runtime_dependencies() {
   echo "$deps"
 }
 
+pipewire__is_installed() {
+  lib__apt_is_installed pipewire && lib__apt_is_installed wireplumber
+}
+
 pipewire__install() {
   local -a packages=(
     pipewire
     pipewire-pulse
+    pulseaudio-utils
     pipewire-jack
     wireplumber
   )
@@ -26,12 +31,8 @@ pipewire__configure() {
   lib__as_root usermod -aG pipewire "$USER"
 }
 
-pipewire__is_installed() {
-  lib__apt_is_installed pipewire && lib__apt_is_installed wireplumber
-}
-
 pipewire__remove() {
-  lib__apt_remove pipewire pipewire-pulse pipewire-jack wireplumber
+  lib__apt_remove pipewire pipewire-pulse pulseaudio-utils pipewire-jack wireplumber
 }
 
 pipewire__deconfigure() {
