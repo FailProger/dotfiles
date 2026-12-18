@@ -5,7 +5,7 @@
 #define DELIMITER "  "
 
 // Maximum number of Unicode characters that a block can output.
-#define MAX_BLOCK_OUTPUT_LENGTH 64
+#define MAX_BLOCK_OUTPUT_LENGTH 128
 
 // Control whether blocks are clickable.
 #define CLICKABLE_BLOCKS 0
@@ -18,9 +18,11 @@
 
 // Define blocks for the status feed as X(icon, cmd, interval, signal).
 #define BLOCKS(X) \
-    X("", "$HOME/.local/bin/statusbar/disk.sh", 1800, 0) \
-    X("", "$HOME/.local/bin/statusbar/memory.sh", 5, 0) \
-    X("", "$HOME/.local/bin/statusbar/volume.sh", 0, 1) \
-    X("", "$HOME/.local/bin/statusbar/date.sh", 1, 0) \
+	X("", "$HOME/.local/bin/statusbar/layout.sh", 0, 1) \
+	X("", "$HOME/.local/bin/statusbar/disk.sh", 1800, 0) \
+	X("", "$HOME/.local/bin/statusbar/memory.sh", 5, 0) \
+	X("", "$HOME/.local/bin/statusbar/microphone.sh", 0, 2) \
+	X("", "$HOME/.local/bin/statusbar/volume.sh", 0, 3) \
+	X("", "$HOME/.local/bin/statusbar/date.sh", 1, 0) \
 
-#endif  // CONFIG_H
+#endif // CONFIG_H

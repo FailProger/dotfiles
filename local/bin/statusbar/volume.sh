@@ -1,8 +1,8 @@
 #!/bin/sh
 # Display volume levels.
-
-# INFO: To switch target use:
-# `volume.sh set-target [SYS, MUS, DAW, VOI]`
+#
+# To switch target use:
+#    volume.sh set-target [SYS, MUS, DAW, VOI]
 
 # Configuration
 readonly DEVICE='Topping_E2x2_OTG'
@@ -28,12 +28,13 @@ if wpctl inspect '@DEFAULT_SINK@' | grep -q "$DEVICE"; then
     esac
 
     id=$(
-        pactl list short sinks 2>/dev/null |
-            awk -v d="$DEVICE" -v s="$target_suffix" '
-                index($2, d) && index($2, s) {
-                    print $1
-                    exit
-                }'
+        pactl list sinks | awk -v RS='' -v s="$target_suffix" '
+            index($0, s) && match($0, /object\.id = "[^"]*"/) {
+                s = substr($0, RSTART, RLENGTH)
+                split(s, a, "\"")
+                print a[2]
+                exit
+            }'
     )
 else
     id='@DEFAULT_SINK@'
@@ -56,11 +57,6 @@ case "${1:-}" in
     mute)
         wpctl set-mute "$id" toggle
         exit 0
-        ;;
-    "")
-        ;;
-    *)
-        exit 1
         ;;
 esac
 
@@ -85,11 +81,14 @@ else
 fi
 
 if [ -n "$target" ]; then
-    markers=''
     for t in $ORDER; do
-        if [ "$t" = "$target" ]; then t="[$t]"; fi
-        markers="$markers $t"
+        printf " "
+        if [ "$t" = "$target" ]; then
+            display "[" 7
+            display "$t" 8
+            display "]" 7
+        else
+            display "$t"
+        fi
     done
-
-    display "$markers"
 fi

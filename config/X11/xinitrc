@@ -1,0 +1,35 @@
+# --- XORG CONFIGURE ---
+
+# Nvidia driver settings
+#nvidia-settings --assign 'CurrentMetaMode=<output>: <width>x<height>_<hz> @<width>x<height> +0+0'
+
+# Keyboard
+xset r rate 200 45 &
+setxkbmap -layout 'us,ru' -variant ',typo' -option 'grp:toggle,lv3:caps_switch' &
+
+# Session auto lock
+xss-lock --transfer-sleep-lock -- i3lock --nofork &
+
+
+# --- VISUAL ---
+
+# Visual compouser
+picom -b &
+
+# Status bar
+dwmblocks &
+~/.local/bin/statusbar/layout.sh watch 1 &
+
+# Wallpaper
+~/.fehbg &
+
+
+# --- AUTO START ---
+
+# SSH agent
+eval "$(ssh-agent)"
+
+
+# --- START GUI ---
+
+exec dwm

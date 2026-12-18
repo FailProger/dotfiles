@@ -1,18 +1,25 @@
 diff --git a/config.def.h b/config.def.h
-index 77a1359..b372d13 100644
+index 9070298..7210db5 100644
 --- a/config.def.h
 +++ b/config.def.h
-@@ -11,6 +11,9 @@ static const int corner_radius           = 10;
+@@ -11,6 +11,16 @@ static const int corner_radius           = 10;
  #else
  static const unsigned int borderpx       = 1;   /* border pixel of windows */
  #endif // ROUNDED_CORNERS_PATCH
-+#if FLOATING_BORDER_PATCH
++#if FLOATING_BORDER_WIDTH_PATCH
 +static const unsigned int floatingborderpx = 2;   /* border pixel of floating windows */
-+#endif // FLOATING_BORDER_PATCH
++#endif // FLOATING_BORDER_WIDTH_PATCH
++#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++static const unsigned int singleclientwidth  = 900;  /* width of a lone centered window */
++static const unsigned int singleclientheight = 600;  /* height of a lone centered window */
++static const char *singleclientclasses[] = {
++	"st",
++};
++#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
  #if BAR_BORDER_PATCH
  /* This allows the bar border size to be explicitly set separately from borderpx.
   * If left as 0 then it will default to the borderpx value of the monitor and will
-@@ -144,9 +147,11 @@ static const unsigned int maxhtab          = 200;  /* tab menu height */
+@@ -152,9 +162,11 @@ static const unsigned int maxhtab          = 200;  /* tab menu height */
  #endif // ALT_TAB_PATCH
  
  /* Indicators: see patch/bar_indicators.h for options */
@@ -25,44 +32,81 @@ index 77a1359..b372d13 100644
  static int fakefsindicatortype           = INDICATOR_PLUS;
  static int floatfakefsindicatortype      = INDICATOR_PLUS_AND_LARGER_SQUARE;
 diff --git a/dwm.c b/dwm.c
-index 261fce7..85a3495 100644
+index 9383778..f69737a 100644
 --- a/dwm.c
 +++ b/dwm.c
-@@ -369,6 +369,9 @@ struct Client {
+@@ -375,6 +375,14 @@ struct Client {
  	unsigned int switchtag;
  	#endif // SWITCHTAG_PATCH
  	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen;
++	#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++	int isxterm;
++	int singlefloat;
++	int singletiled;
++	#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
 +	#if WINDOW_UNMAP_PATCH
 +	int taghidden; /* unmapped because its tag is not visible */
 +	#endif // WINDOW_UNMAP_PATCH
  	#if ALWAYSONTOP_PATCH
  	int alwaysontop;
  	#endif // ALWAYSONTOP_PATCH
-@@ -712,6 +715,9 @@ static Client *nexttiled(Client *c);
+@@ -718,6 +726,12 @@ static Client *nexttiled(Client *c);
  #if NOBORDER_PATCH
  static int noborder(Client *c);
  #endif // NOBORDER_PATCH
-+#if FLOATING_BORDER_PATCH
++#if FLOATING_BORDER_WIDTH_PATCH
 +static void updateclientborder(Client *c);
-+#endif // FLOATING_BORDER_PATCH
++#endif // FLOATING_BORDER_WIDTH_PATCH
++#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++static void singleclientfloat(Monitor *m);
++#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
  #if !ZOOMSWAP_PATCH || TAGINTOSTACK_ALLMASTER_PATCH || TAGINTOSTACK_ONEMASTER_PATCH
  static void pop(Client *c);
  #endif // !ZOOMSWAP_PATCH / TAGINTOSTACK_ALLMASTER_PATCH / TAGINTOSTACK_ONEMASTER_PATCH
-@@ -2747,6 +2753,9 @@ manage(Window w, XWindowAttributes *wa)
+@@ -929,6 +943,15 @@ applyrules(Client *c)
+ 	class    = ch.res_class ? ch.res_class : broken;
+ 	instance = ch.res_name  ? ch.res_name  : broken;
+ 	wintype  = getatomprop(c, netatom[NetWMWindowType], XA_ATOM);
++	#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++	c->isxterm = 0;
++	for (i = 0; i < LENGTH(singleclientclasses); i++) {
++		if (!strcmp(class, singleclientclasses[i]) || !strcmp(instance, singleclientclasses[i])) {
++			c->isxterm = 1;
++			break;
++		}
++	}
++	#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
+ 	#if WINDOWROLERULE_PATCH
+ 	gettextprop(c->win, wmatom[WMWindowRole], role, sizeof(role));
+ 	#endif // WINDOWROLERULE_PATCH
+@@ -1136,6 +1159,12 @@ applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact)
+ void
+ arrange(Monitor *m)
+ {
++	#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++	if (m)
++		singleclientfloat(m);
++	else for (Monitor *mon = mons; mon; mon = mon->next)
++		singleclientfloat(mon);
++	#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
+ 	if (m)
+ 		showhide(m->stack);
+ 	else for (m = mons; m; m = m->next)
+@@ -2753,6 +2782,9 @@ manage(Window w, XWindowAttributes *wa)
  
  	if (!c->isfloating)
  		c->isfloating = c->oldstate = trans != None || c->isfixed;
-+	#if FLOATING_BORDER_PATCH
++	#if FLOATING_BORDER_WIDTH_PATCH
 +	updateclientborder(c);
-+	#endif // FLOATING_BORDER_PATCH
++	#endif // FLOATING_BORDER_WIDTH_PATCH
  	if (c->isfloating) {
  		XRaiseWindow(dpy, c->win);
  		XSetWindowBorder(dpy, w, scheme[SchemeNorm][ColFloat].pixel);
-@@ -3041,6 +3050,19 @@ noborder(Client *c)
+@@ -3047,6 +3079,75 @@ noborder(Client *c)
  }
  #endif // NOBORDER_PATCH
  
-+#if FLOATING_BORDER_PATCH
++#if FLOATING_BORDER_WIDTH_PATCH
 +void
 +updateclientborder(Client *c)
 +{
@@ -73,12 +117,68 @@ index 261fce7..85a3495 100644
 +	c->bw = bw;
 +	XSetWindowBorderWidth(dpy, c->win, c->bw);
 +}
-+#endif // FLOATING_BORDER_PATCH
++#endif // FLOATING_BORDER_WIDTH_PATCH
++
++#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++void
++singleclientfloat(Monitor *m)
++{
++	Client *c, *term = NULL;
++	int nvisible = 0;
++
++	for (c = m->clients; c; c = c->next) {
++		if (!ISVISIBLE(c) || HIDDEN(c))
++			continue;
++		nvisible++;
++		if (c->isxterm)
++			term = c;
++	}
++
++	if (nvisible == 1 && term) {
++		if (term->isfullscreen || term->singletiled)
++			return;
++		if (!term->isfloating) {
++			term->isfloating = 1;
++			#if FLOATING_BORDER_WIDTH_PATCH
++			updateclientborder(term);
++			#endif // FLOATING_BORDER_WIDTH_PATCH
++			#if BAR_EWMHTAGS_PATCH
++			setfloatinghint(term);
++			#endif // BAR_EWMHTAGS_PATCH
++		}
++		term->singlefloat = 1;
++		int bw = term->bw;
++		int w = MIN((int)singleclientwidth, m->ww - 2 * bw);
++		int h = MIN((int)singleclientheight, m->wh - 2 * bw);
++		int x = m->wx + (m->ww - (w + 2 * bw)) / 2;
++		int y = m->wy + (m->wh - (h + 2 * bw)) / 2;
++		applysizehints(term, &x, &y, &w, &h, 0);
++		x = m->wx + (m->ww - (w + 2 * bw)) / 2;
++		y = m->wy + (m->wh - (h + 2 * bw)) / 2;
++		resizeclient(term, x, y, w, h);
++	} else {
++		for (c = m->clients; c; c = c->next) {
++			if (!ISVISIBLE(c) || HIDDEN(c) || !c->isxterm || !c->singlefloat || c->isfullscreen)
++				continue;
++			c->singlefloat = 0;
++			if (nvisible > 1 && c->isfloating) {
++				c->isfloating = 0;
++				#if FLOATING_BORDER_WIDTH_PATCH
++				updateclientborder(c);
++				#endif // FLOATING_BORDER_WIDTH_PATCH
++				#if BAR_EWMHTAGS_PATCH
++				setfloatinghint(c);
++				#endif // BAR_EWMHTAGS_PATCH
++			}
++		}
++	}
++}
++#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
 +
  #if !ZOOMSWAP_PATCH || TAGINTOSTACK_ALLMASTER_PATCH || TAGINTOSTACK_ONEMASTER_PATCH
  void
  pop(Client *c)
-@@ -4173,6 +4195,12 @@ showhide(Client *c)
+@@ -4179,6 +4280,12 @@ showhide(Client *c)
  	if (!c)
  		return;
  	if (ISVISIBLE(c)) {
@@ -91,7 +191,7 @@ index 261fce7..85a3495 100644
  		#if !RENAMED_SCRATCHPADS_PATCH
  		#if SCRATCHPADS_PATCH && SCRATCHPADS_KEEP_POSITION_AND_SIZE_PATCH
  		if (
-@@ -4229,7 +4257,14 @@ showhide(Client *c)
+@@ -4235,7 +4342,14 @@ showhide(Client *c)
  		#endif // RENAMED_SCRATCHPADS_AUTO_HIDE_PATCH
  		/* hide clients bottom up */
  		showhide(c->snext);
@@ -106,17 +206,32 @@ index 261fce7..85a3495 100644
  	}
  }
  
-@@ -4465,6 +4500,9 @@ togglefloating(const Arg *arg)
+@@ -4471,6 +4585,24 @@ togglefloating(const Arg *arg)
  	#endif // FAKEFULLSCREEN_CLIENT_PATCH
  	#endif // !FAKEFULLSCREEN_PATCH
  	c->isfloating = !c->isfloating || c->isfixed;
-+	#if FLOATING_BORDER_PATCH
++	#if SINGLE_CLIENT_AUTOFLOAT_PATCH
++	if (c->isxterm) {
++		if (c->isfloating) {
++			c->singletiled = 0;
++		} else {
++			int n = 0;
++			Client *t;
++			c->singlefloat = 0;
++			for (t = c->mon->clients; t; t = t->next)
++				if (ISVISIBLE(t) && !HIDDEN(t))
++					n++;
++			c->singletiled = (n == 1);
++		}
++	}
++	#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
++	#if FLOATING_BORDER_WIDTH_PATCH
 +	updateclientborder(c);
-+	#endif // FLOATING_BORDER_PATCH
++	#endif // FLOATING_BORDER_WIDTH_PATCH
  	#if !BAR_FLEXWINTITLE_PATCH
  	#if RENAMED_SCRATCHPADS_PATCH
  	if (c->scratchkey != 0 && c->isfloating)
-@@ -4617,6 +4655,9 @@ toggleview(const Arg *arg)
+@@ -4623,6 +4755,9 @@ toggleview(const Arg *arg)
  			togglebar(NULL);
  		#endif // PERTAGBAR_PATCH
  		#endif // PERTAG_PATCH
@@ -126,7 +241,7 @@ index 261fce7..85a3495 100644
  		#if !TAGSYNC_PATCH
  		arrange(selmon);
  		focus(NULL);
-@@ -4636,9 +4677,6 @@ toggleview(const Arg *arg)
+@@ -4642,9 +4777,6 @@ toggleview(const Arg *arg)
  	}
  	#endif // EMPTYVIEW_PATCH
  	#endif // TAGSYNC_PATCH
@@ -136,7 +251,7 @@ index 261fce7..85a3495 100644
  }
  
  void
-@@ -4815,6 +4853,10 @@ unmapnotify(XEvent *e)
+@@ -4821,6 +4953,10 @@ unmapnotify(XEvent *e)
  	XUnmapEvent *ev = &e->xunmap;
  
  	if ((c = wintoclient(ev->window))) {
@@ -147,7 +262,7 @@ index 261fce7..85a3495 100644
  		if (ev->send_event)
  			setclientstate(c, WithdrawnState);
  		else
-@@ -5319,15 +5361,15 @@ view(const Arg *arg)
+@@ -5325,15 +5461,15 @@ view(const Arg *arg)
  	}
  	selmon = origselmon;
  	#endif // TAGSYNC_PATCH
@@ -167,7 +282,7 @@ index 261fce7..85a3495 100644
  
  Client *
 diff --git a/patch/bar_flexwintitle.c b/patch/bar_flexwintitle.c
-index c8391f5..cbb15a7 100644
+index c8391f5..5b532a2 100644
 --- a/patch/bar_flexwintitle.c
 +++ b/patch/bar_flexwintitle.c
 @@ -17,6 +17,11 @@
@@ -182,7 +297,7 @@ index c8391f5..cbb15a7 100644
  
  #define SCHEMEFOR(c) getschemefor(m, c, groupactive == c)
  
-@@ -56,7 +59,14 @@ flextitledrawarea(Monitor *m, Client *c, int x, int r, int w, int max_clients, i
+@@ -56,7 +61,14 @@ flextitledrawarea(Monitor *m, Client *c, int x, int r, int w, int max_clients, i
  				(draw_hidden && HIDDEN(c))
  			)
  		) {
@@ -197,7 +312,7 @@ index c8391f5..cbb15a7 100644
  			x += w + (i < r ? 1 : 0);
  			i++;
  		}
-@@ -241,7 +251,9 @@ flextitledraw(Monitor *m, Client *c, int unused, int x, int w, int tabscheme, Ar
+@@ -241,7 +253,9 @@ flextitledraw(Monitor *m, Client *c, int unused, int x, int w, int tabscheme, Ar
  	#endif // BAR_WINICON_PATCH
  
  	drw_text(drw, tx, a->y, tw, a->h, 0, c->name, 0, False);
@@ -207,7 +322,7 @@ index c8391f5..cbb15a7 100644
  
  	if (FLEXWINTITLE_BORDERS) {
  		XSetForeground(drw->dpy, drw->gc, scheme[SchemeSel][ColBorder].pixel);
-@@ -257,8 +269,10 @@ flextitledraw(Monitor *m, Client *c, int unused, int x, int w, int tabscheme, Ar
+@@ -257,8 +271,10 @@ flextitledraw(Monitor *m, Client *c, int unused, int x, int w, int tabscheme, Ar
  			nclienttags++;
  	}
  
@@ -218,7 +333,7 @@ index c8391f5..cbb15a7 100644
  }
  
  #ifndef HIDDEN
-@@ -283,6 +297,11 @@ flextitlecalculate(
+@@ -283,6 +299,11 @@ flextitlecalculate(
  	int clientsnmaster = 0, clientsnstack = 0, clientsnfloating = 0, clientsnhidden = 0;
  	int i, w, r, num = 0, den, fulllayout = 0;
  	int clientsnstack2 = 0;
@@ -230,7 +345,7 @@ index c8391f5..cbb15a7 100644
  	int groupactive = 0;
  	int selidx = 0;
  	int dualstack = 0;
-@@ -401,26 +420,57 @@ flextitlecalculate(
+@@ -401,26 +422,57 @@ flextitlecalculate(
  
  	num = tabw;
  	c = m->clients;
@@ -288,7 +403,7 @@ index c8391f5..cbb15a7 100644
  		#if FLEXTILE_DELUXE_LAYOUT
  		if ((!center && !dualstack) || (center && n <= m->nmaster + (m->nstack ? m->nstack : 1)))
  		#else
-@@ -441,7 +491,11 @@ flextitlecalculate(
+@@ -441,7 +493,11 @@ flextitlecalculate(
  		rr -= clientsnstack2;
  		hid_w = clientsnhidden * (rw + w * FLEXWINTITLE_HIDDENWEIGHT) + (rr > 0 ? MIN(rr, clientsnhidden) : 0);
  		rr -= clientsnhidden;
@@ -300,7 +415,7 @@ index c8391f5..cbb15a7 100644
  
  		if (mirror) {
  			if (center && clientsnstack2) {
-@@ -481,8 +535,12 @@ flextitlecalculate(
+@@ -481,8 +537,12 @@ flextitlecalculate(
  			rr -= clientsnstack2;
  		}
  		c = flextitledrawarea(m, m->clients, hid_x, rr, w * FLEXWINTITLE_HIDDENWEIGHT + rw, clientsnhidden, SCHEMEFOR(GRP_HIDDEN), 0, 1, 0, passx, tabfn, arg, barg); // hidden
@@ -375,7 +490,7 @@ index c28e2d0..2c4bd63 100644
  }
  
 diff --git a/patch/include.c b/patch/include.c
-index c8c119d..1dcd4e8 100644
+index ed085f4..fdf65fe 100644
 --- a/patch/include.c
 +++ b/patch/include.c
 @@ -1,5 +1,7 @@
@@ -387,7 +502,7 @@ index c8c119d..1dcd4e8 100644
  #include "bar.c"
  
 diff --git a/patch/include.h b/patch/include.h
-index 1514094..8164576 100644
+index bdce720..04416db 100644
 --- a/patch/include.h
 +++ b/patch/include.h
 @@ -1,5 +1,7 @@
@@ -399,10 +514,10 @@ index 1514094..8164576 100644
  #include "bar.h"
  
 diff --git a/patches.def.h b/patches.def.h
-index 49b59c9..c7be76b 100644
+index a679b75..f810ce4 100644
 --- a/patches.def.h
 +++ b/patches.def.h
-@@ -67,6 +67,16 @@
+@@ -87,6 +87,16 @@
   */
  #define BAR_FLEXWINTITLE_PATCH 0
  
@@ -419,7 +534,7 @@ index 49b59c9..c7be76b 100644
  /* Adds buttons to the bar that can be used to launch applications.
   * https://dwm.suckless.org/patches/launcher/
   */
-@@ -180,6 +190,9 @@
+@@ -200,6 +210,9 @@
  /* Show tag symbols in the bar. */
  #define BAR_TAGS_PATCH 1
  
@@ -429,17 +544,23 @@ index 49b59c9..c7be76b 100644
  /* Show tag symbols + class of master window in the bar.
   * https://dwm.suckless.org/patches/taglabels/
   */
-@@ -922,6 +935,9 @@
+@@ -942,6 +955,15 @@
   */
  #define NOBORDER_PATCH 0
  
 +/* Add custom border width for floating winodws */
-+#define FLOATING_BORDER_PATCH 0
++#define FLOATING_BORDER_WIDTH_PATCH 0
++
++/* Automatically floats a window when it is the only visible window on the current
++ * tag, centering it with a predefined size. When multiple windows are visible the window
++ * is tiled normally.
++ */
++#define SINGLE_CLIENT_AUTOFLOAT_PATCH 0
 +
  /* Enable modifying or removing dmenu in config.def.h which resulted previously in a
   * compilation error because two lines of code hardcode dmenu into dwm.
   * https://dwm.suckless.org/patches/nodmenu/
-@@ -1469,6 +1485,9 @@
+@@ -1489,6 +1511,9 @@
   */
  #define WINDOWROLERULE_PATCH 0
  
