@@ -79,19 +79,25 @@ index 9383778..f69737a 100644
  	#if WINDOWROLERULE_PATCH
  	gettextprop(c->win, wmatom[WMWindowRole], role, sizeof(role));
  	#endif // WINDOWROLERULE_PATCH
-@@ -1136,6 +1159,12 @@ applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact)
- void
+@@ -1137,12 +1160,18 @@ applysizehints(Client *c, int *x, int *y, int *w, int *h, int interact)
  arrange(Monitor *m)
  {
+ 	if (m)
+ 		showhide(m->stack);
+ 	else for (m = mons; m; m = m->next)
+ 		showhide(m->stack);
 +	#if SINGLE_CLIENT_AUTOFLOAT_PATCH
 +	if (m)
 +		singleclientfloat(m);
 +	else for (Monitor *mon = mons; mon; mon = mon->next)
 +		singleclientfloat(mon);
 +	#endif // SINGLE_CLIENT_AUTOFLOAT_PATCH
- 	if (m)
- 		showhide(m->stack);
- 	else for (m = mons; m; m = m->next)
+ 	if (m) {
+ 		arrangemon(m);
+ 		restack(m);
+ 	} else for (m = mons; m; m = m->next)
+ 		arrangemon(m);
+ }
 @@ -2753,6 +2782,9 @@ manage(Window w, XWindowAttributes *wa)
  
  	if (!c->isfloating)
