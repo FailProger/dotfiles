@@ -1,42 +1,39 @@
-/* See LICENSE file for copyright and license details. */
+// See LICENSE file for copyright and license details.
 
-/* Helper macros for spawning commands */
+// Helper macros for spawning commands
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
-#define CMD(...)   { .v = (const char*[]){ __VA_ARGS__, NULL } }
 
-/* Appearance */
-static const unsigned int borderpx           = 0;    /* border pixel of windows */
-static const unsigned int floatingborderpx   = 2;    /* border pixel of floating windows */
-static const unsigned int singleclientwidth  = 1440; /* width of a lone centered window */
-static const unsigned int singleclientheight = 610;  /* height of a lone centered window */
-static const char *singleclientclasses[] = {
-	"Alacritty",
-};
-static const unsigned int snap             = 16; /* snap pixel */
-static const unsigned int gappih           = 16; /* horiz inner gap between windows */
-static const unsigned int gappiv           = 16; /* vert inner gap between windows */
-static const unsigned int gappoh           = 16; /* horiz outer gap between windows and screen edge */
-static const unsigned int gappov           = 16; /* vert outer gap between windows and screen edge */
-static const int smartgaps_fact            = 1;  /* gap factor when there is only one client; 0 = no gaps, 3 = 3x outer gaps */
-static const int showbar                   = 1;  /* 0 means no bar */
-static const int topbar                    = 1;  /* 0 means bottom bar */
-static const int bar_height                = 20; /* 0 means derive from font, >= 1 explicit height */
-#define ICONSIZE 14                              /* icon size */
-#define ICONSPACING 5                            /* space between icon and title */
-static const int focusonwheel              = 0;
-static const unsigned int systrayspacing   = 2;  /* systray spacing */
-static const int showsystray               = 1;  /* 0 means no systray */
-static const unsigned int ulinepad         = 0;  /* horizontal padding between the underline and tag */
-static const unsigned int ulinestroke      = 2;  /* thickness / height of the underline */
-static const unsigned int ulinevoffset     = 0;  /* how far above the bottom of the bar the line should appear */
-static const int ulineall                  = 0;  /* 1 to show underline on all tags, 0 for just the active ones */
-static const int ulinetop                  = 0;  /* 1 to show the underline above the tags, rather than under */
+// Appearance
+static const unsigned int borderpx           = 0;    // border pixel of windows
+static const unsigned int floatingborderpx   = 2;    // border pixel of floating windows
+static const unsigned int singleclientwidth  = 1440; // width of a lone centered window
+static const unsigned int singleclientheight = 610;  // height of a lone centered window
+static const char *singleclientclasses[]     = { "Alacritty" };
+static const unsigned int snap               = 16;   // snap pixel
+static const unsigned int gappih             = 16;   // horiz inner gap between windows
+static const unsigned int gappiv             = 16;   // vert inner gap between windows
+static const unsigned int gappoh             = 16;   // horiz outer gap between windows and screen edge
+static const unsigned int gappov             = 16;   // vert outer gap between windows and screen edge
+static const int smartgaps_fact              = 1;    // gap factor when there is only one client; 0 = no gaps, 3 = 3x outer gaps
+static const int showbar                     = 1;    // 0 means no bar
+static const int topbar                      = 1;    // 0 means bottom bar
+static const int bar_height                  = 20;   // 0 means derive from font, >= 1 explicit height
+#define ICONSIZE                               14    // icon size
+#define ICONSPACING                            5     // space between icon and title
+static const int focusonwheel                = 0;
+static const unsigned int systrayspacing     = 2;    // systray spacing
+static const int showsystray                 = 1;    // 0 means no systray
+static const unsigned int ulinepad           = 0;    // horizontal padding between the underline and tag
+static const unsigned int ulinestroke        = 2;    // thickness / height of the underline
+static const unsigned int ulinevoffset       = 0;    // how far above the bottom of the bar the line should appear
+static const int ulineall                    = 0;    // 1 to show underline on all tags, 0 for just the active ones
+static const int ulinetop                    = 0;    // 1 to show the underline above the tags, rather than under
 
-/* Indicators: see patch/bar_indicators.h for options */
-#define FONT	             "Hack Nerd Font:size=10"
+// Indicators: see patch/bar_indicators.h for options
+#define FONT	               "Hack Nerd Font:size=10"
 static const char *fonts[] = { FONT };
 
-/* Colors */
+// Colors
 #define BG_COLOR        "#222222"
 #define BORDER_COLOR    "#444444"
 #define FG_COLOR        "#bbbbbb"
@@ -44,10 +41,10 @@ static const char *fonts[] = { FONT };
 #define ACCENT_COLOR    "#b55a71"
 #define LT_SYM_COLOR    "#aa6292"
 
-static char c000000[] = "#000000"; /* placeholder value black */
+static char c000000[] = "#000000"; // placeholder value black
 
 static char *colors[][ColCount] = {
-	/*                       fg                bg                border                float border */
+	//                       fg                bg                border                float border
 	// Default
 	[SchemeNorm]         = { c000000,          BG_COLOR,         c000000,              c000000 },
 	[SchemeSel]          = { c000000,          c000000,          BG_COLOR,             c000000 },
@@ -74,13 +71,13 @@ static char *colors[][ColCount] = {
 };
 
 // Alpha
-#define BG_ALPHA               0xe6  /* ~90% */
+#define BG_ALPHA               0xe6   // ~90%
 #define BORDER_ALPHA           OPAQUE
 
-static const unsigned int a0 = 0x00; /* placeholder value 0% */
+static const unsigned int a0 = 0x00;  // placeholder value 0%
 
 static const unsigned int alphas[][3] = {
-	/*                       fg      bg        border     */
+	//                       fg      bg        border
 	// Default
 	[SchemeNorm]         = { a0,     BG_ALPHA, a0 },
 	[SchemeSel]          = { a0,     a0,       BG_ALPHA },
@@ -123,7 +120,7 @@ static const Rule rules[] = {
 
 // Bar rules
 static const BarRule barrules[] = {
-	/* monitor   bar    alignment         widthfunc                 drawfunc                clickfunc                hoverfunc                name */
+	// monitor   bar    alignment         widthfunc                 drawfunc                clickfunc                hoverfunc                name
 	{ -1,        0,     BAR_ALIGN_LEFT,   width_tags,               draw_tags,              click_tags,              hover_tags,              "tags" },
 	{ -1,        0,     BAR_ALIGN_LEFT,   width_ltsymbol,           draw_ltsymbol,          click_ltsymbol,          NULL,                    "layout" },
 	{ -1,        0,     BAR_ALIGN_LEFT,   width_systray,            draw_systray,           click_systray,           NULL,                    "systray" },
@@ -132,23 +129,23 @@ static const BarRule barrules[] = {
 };
 
 // Layouts
-static const float mfact        = 0.5;  /* factor of master area size [0.05..0.95] */
-static const int nmaster        = 1;    /* number of clients in master area */
-static const int resizehints    = 0;    /* 1 means respect size hints in tiled resizals */
-static const int lockfullscreen = 1;    /* 1 will force focus on the fullscreen window */
-static const int refreshrate    = 120;  /* refresh rate (per second) for client move/resize */
+static const float mfact        = 0.5;  // factor of master area size [0.05..0.95]
+static const int nmaster        = 1;    // number of clients in master area
+static const int resizehints    = 0;    // 1 means respect size hints in tiled resizals
+static const int lockfullscreen = 1;    // 1 will force focus on the fullscreen window
+static const int refreshrate    = 120;  // refresh rate (per second) for client move/resize
 
 #define FORCE_VSPLIT 1
 
 static const Layout layouts[] = {
-	/* first entry is default */
-	/* symbol     arrange function */
+	// First entry is default
+	// symbol     arrange function
 	{ "[]=",      tile },
 	{ "[M]",      monocle },
 	{ "!!!",      nrowgrid },
 };
 
-// Structure and func for custom columns layout
+// Custom columns layout
 typedef struct {
 	const Layout *layout;
 	int nmaster;
@@ -181,7 +178,7 @@ static void setlayoutpreset(const Arg *arg)
 	"dmenu -i -sb '" ACCENT_COLOR "' -sf '" FG_SEL_COLOR "'" \
 	" -nb '" BG_COLOR "' -nf '" FG_COLOR "'" \
 	" -fn '" FONT "'"
-static char dmenumon[8]; /* component of dmenucmd, manipulated in spawn() */
+static char dmenumon[8];
 static const char *dmenucmd[]     = { "j4-dmenu-desktop", "--dmenu=" DMENU_CMD, "--no-generic", NULL };
 static const char *termcmd[]      = { "x-terminal-emulator", NULL };
 static const char *flameshotcmd[] = { "flameshot", "gui", NULL };
@@ -189,7 +186,7 @@ static const char *flameshotcmd[] = { "flameshot", "gui", NULL };
 #include <X11/XF86keysym.h>
 
 static const Key keys[] = {
-	/* modifier                     key                      function                argument */
+	// modifier                     key                      function                argument
 	{ MODKEY,                       XK_d,                    spawn,                  {.v = dmenucmd } },
 	{ MODKEY,                       XK_Return,               spawn,                  {.v = termcmd } },
 	{ 0,                            XK_Print,                spawn,                  {.v = flameshotcmd } },
@@ -226,7 +223,7 @@ static const Key keys[] = {
 
 // Button definitions
 static const Button buttons[] = {
-	/* click                event mask           button          function        argument */
+	// click                event mask           button          function        argument
 	{ ClkClientWin,         MODKEY,              Button1,        movemouse,      {0} },
 	{ ClkClientWin,         MODKEY,              Button3,        resizemouse,    {0} },
 };
